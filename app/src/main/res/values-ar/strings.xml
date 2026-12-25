@@ -52,7 +52,7 @@
     <string name="alarm_in_m">بعد %1$s د</string>
     <string name="alarm_in_less_min">بعد أقل من دقيقة</string>
     <string name="alarm_empty_title">نوم هانئ</string>
-    <string name="alarm_empty_sub">اضغط + لإضافة منبّه أو اختر أحد منبّهات الفجر الذكية أعلاه.</string>
+    <string name="alarm_empty_sub">اضغط + لإضافة منبّه أو اختر أحد منبّهات الفجر الذكية أدناه.</string>
     <string name="alarm_saved_in">تم ضبط المنبّه %1$s</string>
     <string name="alarm_deleted">تم حذف المنبّه</string>
     <string name="alarm_delete_confirm_title">حذف المنبّه؟</string>

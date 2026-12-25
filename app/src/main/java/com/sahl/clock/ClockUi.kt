@@ -39,7 +39,7 @@ import kotlin.math.sin
 
 /**
  * Pure-platform Sahl UI Kit for Sahl Clock:
- * - Dark Emerald (#091E18 / #0E2A22) & Sahl Gold (#E5BC54) palette
+ * - Canonical Classic Sahl Palette: Dark (#0F1715 / #18221F / #1E8A70 / #E2C25B) & Light (#F7F5EE / #FFFFFF / #0B5D4B / #D4AF37)
  * - Offline Thmanyah font (res/font/thmanyah.xml)
  * - ZERO AlertDialog.Builder, ZERO stock Switch/SeekBar/ProgressBar/TimePicker
  * - Full edge-to-edge WindowInsets & RTL support
@@ -50,9 +50,13 @@ object ClockUi {
     const val DARK_SURFACE_ALT = 0xFF1E2925.toInt()
     const val DARK_RING = 0xFF2A3531.toInt()
     const val GOLD = 0xFFE2C25B.toInt()
-    const val GOLD_BRIGHT = 0xFFF5C84C.toInt()
+    const val GOLD_LIGHT = 0xFFD4AF37.toInt()
     const val EMERALD_ACCENT = 0xFF1E8A70.toInt()
+    const val EMERALD_DARK = 0xFF0A2A23.toInt()
     const val EMERALD_DEEP = 0xFF0B5D4B.toInt()
+    const val EMERALD_DEEP_DARK = 0xFF073D32.toInt()
+    const val SWITCH_OFF_DARK = 0xFF2B3A35.toInt()
+    const val SWITCH_OFF_LIGHT = 0xFFD5DCD9.toInt()
 
     @Volatile
     private var cachedFont: Typeface? = null
@@ -75,17 +79,18 @@ object ClockUi {
     }
 
     class Palette(val dark: Boolean) {
-        val bg = if (dark) DARK_BG else 0xFFF4F1EA.toInt()
+        val bg = if (dark) DARK_BG else 0xFFF7F5EE.toInt()
         val surface = if (dark) DARK_SURFACE else 0xFFFFFFFF.toInt()
         val surfaceAlt = if (dark) DARK_SURFACE_ALT else 0xFFF9F6EE.toInt()
-        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF17221E.toInt()
-        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF5F6E68.toInt()
-        val ring = if (dark) DARK_RING else 0xFFDDD6C6.toInt()
-        val gold = if (dark) GOLD else 0xFFB88922.toInt()
-        val goldSoft = if (dark) 0xFF3A3015.toInt() else 0xFFFFF4D6.toInt()
+        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF1B2A26.toInt()
+        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF5E6B66.toInt()
+        val ring = if (dark) DARK_RING else 0xFFDDD8CC.toInt()
+        val gold = if (dark) GOLD else GOLD_LIGHT
         val emerald = if (dark) EMERALD_ACCENT else EMERALD_DEEP
+        val emeraldDark = if (dark) EMERALD_DARK else EMERALD_DEEP_DARK
         val emeraldSoft = if (dark) 0xFF16342A.toInt() else 0xFFE2F2EA.toInt()
-        val accent = if (dark) EMERALD_ACCENT else EMERALD_DEEP
+        val switchOff = if (dark) SWITCH_OFF_DARK else SWITCH_OFF_LIGHT
+        val accent = emerald
         val accentOn = 0xFFFFFFFF.toInt()
         val red = if (dark) 0xFFEF7B7B.toInt() else 0xFFB23A3A.toInt()
         val redSoft = if (dark) 0xFF3A1D1D.toInt() else 0xFFF8E3E3.toInt()
@@ -261,7 +266,7 @@ object ClockUi {
         scaleType = ImageView.ScaleType.CENTER
         contentDescription = desc
         val r = dp(ctx, 22)
-        background = ripple(if (bgFill != Color.TRANSPARENT) oval(bgFill) else null, p.gold, r)
+        background = ripple(if (bgFill != Color.TRANSPARENT) oval(bgFill) else null, p.emerald, r)
         isClickable = true
         isFocusable = true
         setOnClickListener { onClick() }
@@ -295,7 +300,7 @@ object ClockUi {
             gravity = Gravity.CENTER
             minimumHeight = dp(ctx, 46)
             setPadding(dp(ctx, 18), dp(ctx, 10), dp(ctx, 18), dp(ctx, 10))
-            background = ripple(bg, if (primary) fg else p.gold, r)
+            background = ripple(bg, if (primary) fg else p.emerald, r)
             isClickable = true
             isFocusable = true
             contentDescription = text
@@ -322,19 +327,19 @@ object ClockUi {
         onClick: () -> Unit,
     ): LinearLayout {
         val r = dp(ctx, 18)
-        val fg = if (selected) p.gold else p.muted
+        val fg = if (selected) p.emerald else p.muted
         val bg = shape(
-            if (selected) p.goldSoft else p.surfaceAlt,
+            if (selected) p.emeraldSoft else p.surfaceAlt,
             r,
             dp(ctx, 1),
-            if (selected) p.gold else p.ring,
+            if (selected) p.emerald else p.ring,
         )
         return LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(ctx, 36)
             setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6))
-            background = ripple(bg, p.gold, r)
+            background = ripple(bg, p.emerald, r)
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
@@ -343,7 +348,7 @@ object ClockUi {
                     (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(ctx, 6)
                 })
             }
-            addView(label(ctx, text, p, 12.5f, bold = selected, color = if (selected) p.gold else p.ink).apply {
+            addView(label(ctx, text, p, 12.5f, bold = selected, color = if (selected) p.emerald else p.ink).apply {
                 isSingleLine = true
             })
         }
@@ -406,12 +411,12 @@ object ClockUi {
 
         private fun render() {
             background = shape(
-                if (checked) p.gold else p.surfaceAlt,
+                if (checked) p.emerald else p.switchOff,
                 dp(context, 14),
-                dp(context, 1),
-                if (checked) p.gold else p.ring,
+                if (checked) dpF(context, 1.5f).roundToInt() else 0,
+                if (checked) p.gold else Color.TRANSPARENT,
             )
-            thumb.background = oval(if (checked) DARK_BG else p.muted)
+            thumb.background = oval(Color.WHITE)
             val params = thumb.layoutParams as LayoutParams
             params.gravity = Gravity.CENTER_VERTICAL or (if (checked) Gravity.END else Gravity.START)
             params.marginStart = pad
@@ -441,9 +446,9 @@ object ClockUi {
         init {
             minimumHeight = dp(ctx, 36)
             trackPaint.color = p.ring
-            activePaint.color = p.gold
-            thumbPaint.color = p.gold
-            thumbRingPaint.color = p.bg
+            activePaint.color = p.emerald
+            thumbPaint.color = p.emerald
+            thumbRingPaint.color = Color.WHITE
             thumbRingPaint.style = Paint.Style.STROKE
             thumbRingPaint.strokeWidth = dpF(ctx, 2.5f)
         }
@@ -508,7 +513,7 @@ object ClockUi {
         }
         private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = p.gold
+            color = p.emerald
             strokeCap = Paint.Cap.ROUND
         }
         private val rect = RectF()
@@ -525,7 +530,7 @@ object ClockUi {
                 invalidate()
             }
 
-        var activeColor: Int = p.gold
+        var activeColor: Int = p.emerald
             set(v) {
                 field = v
                 arcPaint.color = v
@@ -548,15 +553,15 @@ object ClockUi {
         }
     }
 
-    /** Crisp dark-emerald & gold analog clock face with live hands. */
+    /** Crisp classic Sahl analog clock face with live hands and restrained gold micro-accents. */
     class AnalogClockView(ctx: Context, private val p: Palette) : View(ctx) {
         private val dialFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.surface }
         private val dialRing = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            color = p.gold
+            color = p.emerald
         }
         private val tickMajor = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = p.gold
+            color = p.emerald
             strokeCap = Paint.Cap.ROUND
         }
         private val tickMinor = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -569,11 +574,11 @@ object ClockUi {
             strokeCap = Paint.Cap.ROUND
         }
         private val minutePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = p.gold
+            color = p.emerald
             strokeCap = Paint.Cap.ROUND
         }
         private val secondPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = p.emerald
+            color = p.gold
             strokeCap = Paint.Cap.ROUND
         }
         private val pivotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.gold }
@@ -657,7 +662,7 @@ object ClockUi {
         onUp: () -> Unit,
         onDown: () -> Unit,
     ): LinearLayout {
-        val valueTv = label(ctx, getValue(), p, 30f, bold = true, color = p.gold).apply {
+        val valueTv = label(ctx, getValue(), p, 30f, bold = true, color = p.ink).apply {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
             minWidth = dp(ctx, 64)

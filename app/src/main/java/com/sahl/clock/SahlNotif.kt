@@ -13,7 +13,7 @@ import android.widget.RemoteViews
  */
 object SahlNotif {
     const val EMERALD = 0xFF0B5D4B.toInt()
-    const val GOLD = 0xFFE5BC54.toInt()
+    const val GOLD = 0xFFE2C25B.toInt()
 
     const val CH_ALARMS = "sahl_clock_alarms"
     const val CH_TIMERS_LIVE = "sahl_clock_timers_live"

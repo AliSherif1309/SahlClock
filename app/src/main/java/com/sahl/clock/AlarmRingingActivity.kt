@@ -22,7 +22,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 
 /**
- * Full-screen lockscreen-capable ringing screen in Dark Emerald & Sahl Gold.
+ * Full-screen lockscreen-capable ringing screen in Classic Sahl palette.
  */
 class AlarmRingingActivity : Activity() {
     private var alarmId: Long = -1L
@@ -84,7 +84,7 @@ class AlarmRingingActivity : Activity() {
         }
 
         // Kicker
-        root.addView(ClockUi.label(this, getString(R.string.alarm_ringing), p, 14f, bold = true, color = p.gold).apply {
+        root.addView(ClockUi.label(this, getString(R.string.alarm_ringing), p, 14f, bold = true, color = p.emerald).apply {
             gravity = Gravity.CENTER
             textAlignment = View.TEXT_ALIGNMENT_CENTER
         }, ClockUi.lp(top = ClockUi.dp(this, 24)))
@@ -113,7 +113,7 @@ class AlarmRingingActivity : Activity() {
         }, ClockUi.lp(top = ClockUi.dp(this, 8)))
 
         if (amPm.isNotEmpty()) {
-            root.addView(ClockUi.label(this, amPm, p, 20f, bold = true, color = p.gold).apply {
+            root.addView(ClockUi.label(this, amPm, p, 20f, bold = true, color = p.emerald).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
             })

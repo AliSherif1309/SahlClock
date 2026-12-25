@@ -36,7 +36,7 @@ import java.util.TimeZone
 /**
  * Main hub for Sahl Clock:
  * 4 crisp bottom tabs — Alarms, World Clock, Timer, Stopwatch.
- * Pure platform Kotlin + Android Views, Dark Emerald & Sahl Gold palette, Thmanyah font.
+ * Pure platform Kotlin + Android Views, Classic Sahl Emerald & Gold micro-accent palette, Thmanyah font.
  */
 class MainActivity : Activity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -218,14 +218,14 @@ class MainActivity : Activity() {
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_sahl_fg)
             scaleType = ImageView.ScaleType.FIT_CENTER
-            background = ClockUi.oval(ClockUi.DARK_SURFACE_ALT, ClockUi.dp(this@MainActivity, 1), p.gold)
+            background = ClockUi.oval(ClockUi.DARK_SURFACE_ALT, ClockUi.dp(this@MainActivity, 1), p.emerald)
         }
         topBar.addView(logo, LinearLayout.LayoutParams(ClockUi.dp(this, 38), ClockUi.dp(this, 38)).apply {
             marginEnd = ClockUi.dp(this@MainActivity, 12)
         })
         val titleCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         titleCol.addView(ClockUi.label(this, getString(R.string.app_name), p, 20f, bold = true))
-        topSubtitle = ClockUi.label(this, "", p, 12f, color = p.gold)
+        topSubtitle = ClockUi.label(this, "", p, 12f, color = p.muted)
         titleCol.addView(topSubtitle)
         topBar.addView(titleCol, ClockUi.lp(0, WRAP_CONTENT, 1f))
 
@@ -415,17 +415,17 @@ class MainActivity : Activity() {
 
         // Next Alarm Hero Card
         val next = AlarmMath.findNextAlarm(alarms, System.currentTimeMillis(), ZoneId.systemDefault(), fajrInfo.todayMs, fajrInfo.tomorrowMs)
-        val hero = ClockUi.card(this, p, padDp = 16, goldBorder = next != null)
+        val hero = ClockUi.card(this, p, padDp = 16)
         if (next != null) {
             val zdt = Instant.ofEpochMilli(next.second).atZone(ZoneId.systemDefault())
             val (t, ap) = NumeralFormatter.formatClock(zdt.hour, zdt.minute, is24, arabic, getString(R.string.am), getString(R.string.pm))
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
             val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            left.addView(ClockUi.label(this, getString(R.string.alarm_next_prefix), p, 12f, bold = true, color = p.gold))
+            left.addView(ClockUi.label(this, getString(R.string.alarm_next_prefix), p, 12f, bold = true, color = p.emerald))
             left.addView(ClockUi.label(this, formatCountdown(next.second - System.currentTimeMillis(), arabic), p, 19f, bold = true),
                 ClockUi.lp(top = ClockUi.dp(this, 2)))
             row.addView(left, ClockUi.lp(0, WRAP_CONTENT, 1f))
-            row.addView(ClockUi.label(this, if (ap.isNotEmpty()) "$t $ap" else t, p, 22f, bold = true, color = p.gold))
+            row.addView(ClockUi.label(this, if (ap.isNotEmpty()) "$t $ap" else t, p, 22f, bold = true, color = p.ink))
             hero.addView(row)
         } else {
             hero.addView(ClockUi.label(this, getString(R.string.alarm_empty_title), p, 17f, bold = true))
@@ -437,7 +437,7 @@ class MainActivity : Activity() {
         // Smart Fajr Prayer-Linked Bar (SahlAdhan Union + graceful standalone fallback)
         val fajrCard = ClockUi.card(this, p, padDp = 14)
         val fajrHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        fajrHeader.addView(ClockUi.icon(this, R.drawable.ic_mosque, p.gold, 20).apply {
+        fajrHeader.addView(ClockUi.icon(this, R.drawable.ic_mosque, p.emerald, 20).apply {
             (layoutParams as LinearLayout.LayoutParams).marginEnd = ClockUi.dp(this@MainActivity, 8)
         })
         fajrHeader.addView(ClockUi.label(this, getString(R.string.prayer_section_title), p, 14.5f, bold = true),
@@ -448,7 +448,7 @@ class MainActivity : Activity() {
         val fz = Instant.ofEpochMilli(fajrBaseMs).atZone(ZoneId.systemDefault())
         val (ft, fap) = NumeralFormatter.formatClock(fz.hour, fz.minute, is24, arabic, getString(R.string.am), getString(R.string.pm))
         val fajrTimeStr = if (fap.isNotEmpty()) "$ft $fap" else ft
-        fajrHeader.addView(ClockUi.label(this, getString(R.string.prayer_next_hint, fajrTimeStr), p, 12f, color = p.gold))
+        fajrHeader.addView(ClockUi.label(this, getString(R.string.prayer_next_hint, fajrTimeStr), p, 12f, color = p.emerald))
         fajrCard.addView(fajrHeader)
 
         fajrCard.addView(
@@ -482,10 +482,10 @@ class MainActivity : Activity() {
 
         // Alarm Cards List
         alarms.forEach { alarm ->
-            val card = ClockUi.card(this, p, padDp = 16, goldBorder = alarm.enabled && alarm.isPrayerLinked)
+            val card = ClockUi.card(this, p, padDp = 16)
             card.isClickable = true
             card.isFocusable = true
-            card.background = ClockUi.ripple(card.background, p.gold, ClockUi.dp(this, 20))
+            card.background = ClockUi.ripple(card.background, p.emerald, ClockUi.dp(this, 20))
             card.setOnClickListener { openAlarmEditor(alarm) }
 
             val topRow = LinearLayout(this).apply {
@@ -497,7 +497,7 @@ class MainActivity : Activity() {
             val timeBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
             timeBox.addView(ClockUi.label(this, timeStr, p, 34f, bold = true, color = if (alarm.enabled) p.ink else p.muted))
             if (periodStr.isNotEmpty()) {
-                timeBox.addView(ClockUi.label(this, periodStr, p, 14f, bold = true, color = if (alarm.enabled) p.gold else p.muted).apply {
+                timeBox.addView(ClockUi.label(this, periodStr, p, 14f, bold = true, color = if (alarm.enabled) p.emerald else p.muted).apply {
                     setPadding(ClockUi.dp(this@MainActivity, 6), 0, 0, ClockUi.dp(this@MainActivity, 6))
                 })
             }
@@ -519,8 +519,8 @@ class MainActivity : Activity() {
                 val off = alarm.prayerOffsetMinutes()
                 val badgeTxt = if (off == 0) getString(R.string.prayer_fajr_badge)
                 else getString(R.string.prayer_fajr_offset_badge, NumeralFormatter.formatDigits(off.toString(), arabic))
-                metaRow.addView(ClockUi.label(this, badgeTxt, p, 11.5f, bold = true, color = p.gold).apply {
-                    background = ClockUi.shape(p.goldSoft, ClockUi.dp(this@MainActivity, 10))
+                metaRow.addView(ClockUi.label(this, badgeTxt, p, 11.5f, bold = true, color = p.emerald).apply {
+                    background = ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@MainActivity, 10))
                     setPadding(ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2),
                         ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2))
                 })
@@ -629,7 +629,7 @@ class MainActivity : Activity() {
                 onDown = { minute = (minute + 59) % 60 },
             )
             timeRow.addView(hrCol)
-            timeRow.addView(ClockUi.label(this, ":", p, 32f, bold = true, color = p.gold).apply {
+            timeRow.addView(ClockUi.label(this, ":", p, 32f, bold = true, color = p.ink).apply {
                 setPadding(ClockUi.dp(this@MainActivity, 14), ClockUi.dp(this@MainActivity, 18), ClockUi.dp(this@MainActivity, 14), 0)
             })
             timeRow.addView(minCol)
@@ -653,7 +653,7 @@ class MainActivity : Activity() {
         content.addView(labelField, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
 
         // Repeat day pills (Mon..Sun)
-        content.addView(ClockUi.label(this, getString(R.string.alarm_repeat), p, 12.5f, bold = true, color = p.gold),
+        content.addView(ClockUi.label(this, getString(R.string.alarm_repeat), p, 12.5f, bold = true, color = p.emerald),
             ClockUi.lp(bottom = ClockUi.dp(this, 6)))
         val dayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val dayDefs = listOf(
@@ -693,7 +693,7 @@ class MainActivity : Activity() {
         content.addView(dayRow, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
 
         // Snooze pills (5 / 10 / 15m)
-        content.addView(ClockUi.label(this, getString(R.string.alarm_snooze_duration), p, 12.5f, bold = true, color = p.gold),
+        content.addView(ClockUi.label(this, getString(R.string.alarm_snooze_duration), p, 12.5f, bold = true, color = p.emerald),
             ClockUi.lp(bottom = ClockUi.dp(this, 6)))
         val snoozeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val snoozeChips = mutableMapOf<Int, LinearLayout>()
@@ -715,7 +715,7 @@ class MainActivity : Activity() {
         // Gentle fade-in custom slider
         val fadeHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fadeHeader.addView(ClockUi.label(this, getString(R.string.alarm_fade_in), p, 13.5f, bold = true), ClockUi.lp(0, WRAP_CONTENT, 1f))
-        val fadeVal = ClockUi.label(this, getString(R.string.alarm_fade_sec, NumeralFormatter.formatDigits(fadeSec.toString(), arabic)), p, 13f, bold = true, color = p.gold)
+        val fadeVal = ClockUi.label(this, getString(R.string.alarm_fade_sec, NumeralFormatter.formatDigits(fadeSec.toString(), arabic)), p, 13f, bold = true, color = p.emerald)
         fadeHeader.addView(fadeVal)
         content.addView(fadeHeader)
         content.addView(ClockUi.SahlSlider(this, p, 0, 120, fadeSec) { v ->
@@ -797,7 +797,7 @@ class MainActivity : Activity() {
         }
 
         // Local Hero Clock Card with AnalogClockView + large digital time
-        val hero = ClockUi.card(this, p, padDp = 18, goldBorder = true).apply { gravity = Gravity.CENTER_HORIZONTAL }
+        val hero = ClockUi.card(this, p, padDp = 18).apply { gravity = Gravity.CENTER_HORIZONTAL }
         val analog = ClockUi.AnalogClockView(this, p)
         localAnalogClock = analog
         hero.addView(analog, LinearLayout.LayoutParams(ClockUi.dp(this, 164), ClockUi.dp(this, 164)).apply {
@@ -806,7 +806,7 @@ class MainActivity : Activity() {
 
         val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
         localDigitalTime = ClockUi.label(this, "", p, 44f, bold = true, color = p.ink)
-        localDigitalPeriod = ClockUi.label(this, "", p, 16f, bold = true, color = p.gold).apply {
+        localDigitalPeriod = ClockUi.label(this, "", p, 16f, bold = true, color = p.emerald).apply {
             setPadding(ClockUi.dp(this@MainActivity, 6), 0, 0, ClockUi.dp(this@MainActivity, 8))
         }
         timeRow.addView(localDigitalTime)
@@ -847,7 +847,7 @@ class MainActivity : Activity() {
                 nameCol.addView(offsetTv)
                 row.addView(nameCol, ClockUi.lp(0, WRAP_CONTENT, 1f))
 
-                val timeTv = ClockUi.label(this, "", p, 22f, bold = true, color = p.gold)
+                val timeTv = ClockUi.label(this, "", p, 22f, bold = true, color = p.ink)
                 row.addView(timeTv)
 
                 row.addView(ClockUi.iconButton(this, R.drawable.ic_close, getString(R.string.world_remove_city), p, p.muted) {
@@ -980,7 +980,7 @@ class MainActivity : Activity() {
         }
 
         // Quick Presets Strip (1m, 5m, 10m, 15m, 30m)
-        col.addView(ClockUi.label(this, getString(R.string.timer_presets), p, 12.5f, bold = true, color = p.gold),
+        col.addView(ClockUi.label(this, getString(R.string.timer_presets), p, 12.5f, bold = true, color = p.emerald),
             ClockUi.lp(bottom = ClockUi.dp(this, 8)))
         val presetScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -998,7 +998,7 @@ class MainActivity : Activity() {
 
         if (timers.isEmpty()) {
             val emptyCard = ClockUi.card(this, p, padDp = 24).apply { gravity = Gravity.CENTER_HORIZONTAL }
-            emptyCard.addView(ClockUi.icon(this, R.drawable.ic_tab_timer, p.gold, 36))
+            emptyCard.addView(ClockUi.icon(this, R.drawable.ic_tab_timer, p.emerald, 36))
             emptyCard.addView(ClockUi.label(this, getString(R.string.timer_empty_title), p, 18f, bold = true).apply {
                 gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER
             }, ClockUi.lp(top = ClockUi.dp(this, 10)))
@@ -1020,7 +1020,7 @@ class MainActivity : Activity() {
             ringBox.addView(ring, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
 
             val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
-            inner.addView(ClockUi.label(this, featured.label.ifBlank { getString(R.string.timer_default_label) }, p, 13f, bold = true, color = p.gold).apply {
+            inner.addView(ClockUi.label(this, featured.label.ifBlank { getString(R.string.timer_default_label) }, p, 13f, bold = true, color = p.emerald).apply {
                 gravity = Gravity.CENTER; textAlignment = View.TEXT_ALIGNMENT_CENTER
             })
             val fTime = ClockUi.label(this, NumeralFormatter.formatDuration(TimerEngine.remainingAt(featured, nowMs), arabic), p, 36f, bold = true).apply {
@@ -1033,7 +1033,7 @@ class MainActivity : Activity() {
 
             // Multiple concurrent timer cards
             timers.forEach { t ->
-                val card = ClockUi.card(this, p, padDp = 14, goldBorder = t.running || t.finished)
+                val card = ClockUi.card(this, p, padDp = 14)
                 val topRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
                 val meta = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
                 meta.addView(ClockUi.label(this, t.label.ifBlank { getString(R.string.timer_default_label) }, p, 14f, bold = true))
@@ -1044,12 +1044,12 @@ class MainActivity : Activity() {
                         t.running -> getString(R.string.timer_running)
                         else -> getString(R.string.timer_paused)
                     },
-                    p, 12f, color = if (t.finished || t.running) p.gold else p.muted,
+                    p, 12f, color = if (t.finished || t.running) p.emerald else p.muted,
                 )
                 meta.addView(statusTv)
                 topRow.addView(meta, ClockUi.lp(0, WRAP_CONTENT, 1f))
 
-                val timeTv = ClockUi.label(this, NumeralFormatter.formatDuration(TimerEngine.remainingAt(t, nowMs), arabic), p, 24f, bold = true, color = if (t.finished) p.gold else p.ink)
+                val timeTv = ClockUi.label(this, NumeralFormatter.formatDuration(TimerEngine.remainingAt(t, nowMs), arabic), p, 24f, bold = true, color = if (t.finished) p.emerald else p.ink)
                 topRow.addView(timeTv)
                 card.addView(topRow)
 
@@ -1161,13 +1161,13 @@ class MainActivity : Activity() {
         pickerRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_hour), p,
             { NumeralFormatter.formatDigits(NumeralFormatter.pad2(hours), arabic) },
             { hours = (hours + 1) % 24 }, { hours = (hours + 23) % 24 }))
-        pickerRow.addView(ClockUi.label(this, ":", p, 28f, bold = true, color = p.gold).apply {
+        pickerRow.addView(ClockUi.label(this, ":", p, 28f, bold = true, color = p.ink).apply {
             setPadding(ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 18), ClockUi.dp(this@MainActivity, 8), 0)
         })
         pickerRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_minute), p,
             { NumeralFormatter.formatDigits(NumeralFormatter.pad2(mins), arabic) },
             { mins = (mins + 1) % 60 }, { mins = (mins + 59) % 60 }))
-        pickerRow.addView(ClockUi.label(this, ":", p, 28f, bold = true, color = p.gold).apply {
+        pickerRow.addView(ClockUi.label(this, ":", p, 28f, bold = true, color = p.ink).apply {
             setPadding(ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 18), ClockUi.dp(this@MainActivity, 8), 0)
         })
         pickerRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_second), p,
@@ -1218,7 +1218,7 @@ class MainActivity : Activity() {
 
         val digitsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL }
         swMainText = ClockUi.label(this, "00:00", p, 42f, bold = true, color = p.ink)
-        swCentisText = ClockUi.label(this, ".00", p, 24f, bold = true, color = p.gold).apply {
+        swCentisText = ClockUi.label(this, ".00", p, 24f, bold = true, color = p.emerald).apply {
             setPadding(ClockUi.dp(this@MainActivity, 2), 0, 0, ClockUi.dp(this@MainActivity, 5))
         }
         digitsRow.addView(swMainText)
