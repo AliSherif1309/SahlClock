@@ -10,6 +10,37 @@ import org.json.JSONObject
  * bit 0 = Mon (1), bit 1 = Tue (2), bit 2 = Wed (4), bit 3 = Thu (8),
  * bit 4 = Fri (16), bit 5 = Sat (32), bit 6 = Sun (64).
  */
+object PrayerAnchor {
+    const val FAJR = "FAJR"
+    const val SUNRISE = "SUNRISE"
+    const val DHUHR = "DHUHR"
+    const val ASR = "ASR"
+    const val MAGHRIB = "MAGHRIB"
+    const val ISHA = "ISHA"
+
+    const val MIN_OFFSET = -60
+    const val MAX_OFFSET = 60
+
+    val ALL_PRAYERS = listOf(FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA)
+
+    fun indexToPrayer(index: Int): String? = ALL_PRAYERS.getOrNull(index)
+
+    fun parse(anchor: String): Pair<String, Int>? {
+        if (anchor.isBlank()) return null
+        val prayer = anchor.substringBefore(':').trim().uppercase()
+        if (prayer !in ALL_PRAYERS) return null
+        val offset = anchor.substringAfter(':', "0").trim().toIntOrNull() ?: 0
+        return prayer to offset.coerceIn(MIN_OFFSET, MAX_OFFSET)
+    }
+
+    fun format(prayer: String, offsetMinutes: Int): String {
+        val clean = prayer.trim().uppercase()
+        if (clean !in ALL_PRAYERS) return ""
+        val off = offsetMinutes.coerceIn(MIN_OFFSET, MAX_OFFSET)
+        return "$clean:$off"
+    }
+}
+
 data class AlarmItem(
     val id: Long,
     val hour: Int,
@@ -20,14 +51,26 @@ data class AlarmItem(
     val vibrate: Boolean = true,
     val fadeInSeconds: Int = 30,
     val snoozeMinutes: Int = 10,
-    /** Empty for normal clock alarm, or "FAJR:-30" / "FAJR:-15" / "FAJR:0" for prayer-linked alarms. */
+    /** Empty for normal clock alarm, or "<PRAYER>:<offset>" e.g. "FAJR:-30", "MAGHRIB:+15". */
     val prayerAnchor: String = "",
     /** Non-zero when actively snoozed to a specific epoch millisecond. */
     val snoozedUntilMs: Long = 0L,
+    /** Smart dismiss challenge: "none" | "math" | "shake". */
+    val challengeType: String = CHALLENGE_NONE,
+    /** Math challenge difficulty: "easy" | "medium". */
+    val challengeLevel: String = LEVEL_EASY,
+    /** Number of shakes required for shake challenge (5..15). */
+    val shakeTarget: Int = 10,
+    /** Optional custom ringtone URI string (empty = system/app default). */
+    val ringtoneUri: String = "",
 ) {
-    val isPrayerLinked: Boolean get() = prayerAnchor.isNotBlank()
+    val isPrayerLinked: Boolean get() = PrayerAnchor.parse(prayerAnchor) != null
 
-    fun prayerOffsetMinutes(): Int = prayerAnchor.substringAfter(':', "0").toIntOrNull() ?: 0
+    fun prayerName(): String? = PrayerAnchor.parse(prayerAnchor)?.first
+
+    fun prayerOffsetMinutes(): Int = PrayerAnchor.parse(prayerAnchor)?.second ?: 0
+
+    fun hasChallenge(): Boolean = challengeType == CHALLENGE_MATH || challengeType == CHALLENGE_SHAKE
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -41,6 +84,10 @@ data class AlarmItem(
         put("snoozeMinutes", snoozeMinutes)
         put("prayerAnchor", prayerAnchor)
         put("snoozedUntilMs", snoozedUntilMs)
+        put("challengeType", challengeType)
+        put("challengeLevel", challengeLevel)
+        put("shakeTarget", shakeTarget)
+        put("ringtoneUri", ringtoneUri)
     }
 
     companion object {
@@ -55,6 +102,13 @@ data class AlarmItem(
         const val WEEKDAYS_MON_FRI = MON or TUE or WED or THU or FRI
         const val WEEKDAYS_SUN_THU = SUN or MON or TUE or WED or THU
 
+        const val CHALLENGE_NONE = "none"
+        const val CHALLENGE_MATH = "math"
+        const val CHALLENGE_SHAKE = "shake"
+
+        const val LEVEL_EASY = "easy"
+        const val LEVEL_MEDIUM = "medium"
+
         fun fromJson(o: JSONObject): AlarmItem = AlarmItem(
             id = o.optLong("id", System.currentTimeMillis()),
             hour = o.optInt("hour", 7).coerceIn(0, 23),
@@ -67,6 +121,63 @@ data class AlarmItem(
             snoozeMinutes = o.optInt("snoozeMinutes", 10).takeIf { it in listOf(5, 10, 15) } ?: 10,
             prayerAnchor = o.optString("prayerAnchor", ""),
             snoozedUntilMs = o.optLong("snoozedUntilMs", 0L),
+            challengeType = o.optString("challengeType", CHALLENGE_NONE).takeIf {
+                it == CHALLENGE_MATH || it == CHALLENGE_SHAKE
+            } ?: CHALLENGE_NONE,
+            challengeLevel = o.optString("challengeLevel", LEVEL_EASY).takeIf {
+                it == LEVEL_MEDIUM
+            } ?: LEVEL_EASY,
+            shakeTarget = o.optInt("shakeTarget", 10).coerceIn(5, 15),
+            ringtoneUri = o.optString("ringtoneUri", ""),
+        )
+    }
+}
+
+data class BedtimeConfig(
+    val bedHour: Int = 23,
+    val bedMinute: Int = 0,
+    val wakeHour: Int = 6,
+    val wakeMinute: Int = 30,
+    val enabled: Boolean = false,
+    val reminderMinutesBefore: Int = 30,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("bedHour", bedHour)
+        put("bedMinute", bedMinute)
+        put("wakeHour", wakeHour)
+        put("wakeMinute", wakeMinute)
+        put("enabled", enabled)
+        put("reminderMinutesBefore", reminderMinutesBefore)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): BedtimeConfig = BedtimeConfig(
+            bedHour = o.optInt("bedHour", 23).coerceIn(0, 23),
+            bedMinute = o.optInt("bedMinute", 0).coerceIn(0, 59),
+            wakeHour = o.optInt("wakeHour", 6).coerceIn(0, 23),
+            wakeMinute = o.optInt("wakeMinute", 30).coerceIn(0, 59),
+            enabled = o.optBoolean("enabled", false),
+            reminderMinutesBefore = o.optInt("reminderMinutesBefore", 30).takeIf { it in listOf(15, 30, 60) } ?: 30,
+        )
+    }
+}
+
+data class FavoriteTimerItem(
+    val id: Long,
+    val name: String,
+    val durationMs: Long,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("name", name)
+        put("durationMs", durationMs)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): FavoriteTimerItem = FavoriteTimerItem(
+            id = o.optLong("id", 0L),
+            name = o.optString("name", ""),
+            durationMs = o.optLong("durationMs", 60_000L).coerceAtLeast(1_000L),
         )
     }
 }

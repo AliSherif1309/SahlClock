@@ -1,5 +1,8 @@
 package com.sahl.clock
 
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -51,6 +54,51 @@ class AlarmReceiver : BroadcastReceiver() {
                     putExtra(AlarmScheduler.EXTRA_TIMER_ID, timerId)
                 }
                 context.startForegroundService(svc)
+            }
+
+            AlarmScheduler.ACTION_BEDTIME_REMINDER -> {
+                SahlNotif.ensureChannels(context)
+                val c = ClockPrefs.localize(context)
+                val cfg = ClockPrefs.loadBedtime(context)
+                val arabic = ClockPrefs.useArabicNumerals(context)
+                val (bt, bap) = NumeralFormatter.formatClock(
+                    cfg.bedHour, cfg.bedMinute, ClockPrefs.is24h(context), arabic,
+                    c.getString(R.string.am), c.getString(R.string.pm),
+                )
+                val badge = if (bap.isNotEmpty()) "$bt $bap" else bt
+                val openPi = PendingIntent.getActivity(
+                    context,
+                    401,
+                    Intent(context, NightstandActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val (dh, dm) = BedtimeMath.durationParts(cfg)
+                val sub = c.getString(
+                    R.string.bedtime_notif_body,
+                    NumeralFormatter.formatDigits(dh.toString(), arabic),
+                    NumeralFormatter.formatDigits(dm.toString(), arabic),
+                )
+                val b = Notification.Builder(context, SahlNotif.CH_BEDTIME)
+                    .setCategory(Notification.CATEGORY_REMINDER)
+                    .setPriority(Notification.PRIORITY_DEFAULT)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setContentIntent(openPi)
+                    .addAction(Notification.Action.Builder(null, c.getString(R.string.nightstand_open), openPi).build())
+                val notif = SahlNotif.applyLiveCard(
+                    c, b,
+                    c.getString(R.string.bedtime_title),
+                    c.getString(R.string.bedtime_notif_title),
+                    badge,
+                ).setContentText(sub).build()
+                runCatching {
+                    context.getSystemService(NotificationManager::class.java)
+                        ?.notify(SahlNotif.ID_BEDTIME_REMINDER, notif)
+                }
+                // Schedule next night's reminder.
+                AlarmScheduler.scheduleBedtimeReminder(context)
             }
         }
     }

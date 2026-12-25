@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -207,6 +208,61 @@ class SettingsActivity : Activity() {
             })
         }
         defCard.addView(vibRow)
+
+        // Default ringtone picker row
+        val curRingStr = ClockPrefs.defaultRingtone(this)
+        val curRingName = if (curRingStr.isBlank()) {
+            getString(R.string.ringtone_default)
+        } else {
+            runCatching { RingtoneManager.getRingtone(this, Uri.parse(curRingStr))?.getTitle(this) }.getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: getString(R.string.ringtone_default)
+        }
+        defCard.addView(ClockUi.sheetRow(this, p, getString(R.string.default_ringtone_title), R.drawable.ic_bell, curRingName) {
+            val existingUri = if (curRingStr.isNotBlank()) runCatching { Uri.parse(curRingStr) }.getOrNull() else null
+            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, getString(R.string.ringtone_pick_title))
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+            }
+            @Suppress("DEPRECATION")
+            runCatching { startActivityForResult(intent, RC_PICK_RINGTONE) }
+        })
+
+        // Flip phone to snooze toggle
+        val flipRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ClockUi.dp(this@SettingsActivity, 50)
+            setPadding(ClockUi.dp(this@SettingsActivity, 12), ClockUi.dp(this@SettingsActivity, 6),
+                ClockUi.dp(this@SettingsActivity, 12), ClockUi.dp(this@SettingsActivity, 6))
+            addView(ClockUi.icon(this@SettingsActivity, R.drawable.ic_snooze, p.muted).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ClockUi.dp(this@SettingsActivity, 14)
+            })
+            addView(ClockUi.label(this@SettingsActivity, getString(R.string.flip_snooze_title), p, 15f), ClockUi.lp(0, WRAP_CONTENT, 1f))
+            addView(ClockUi.SahlToggle(this@SettingsActivity, p, ClockPrefs.flipToSnooze(this@SettingsActivity)) { on ->
+                ClockPrefs.setFlipToSnooze(this@SettingsActivity, on)
+            })
+        }
+        defCard.addView(flipRow)
+
+        // Volume-down to snooze toggle
+        val volRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ClockUi.dp(this@SettingsActivity, 50)
+            setPadding(ClockUi.dp(this@SettingsActivity, 12), ClockUi.dp(this@SettingsActivity, 6),
+                ClockUi.dp(this@SettingsActivity, 12), ClockUi.dp(this@SettingsActivity, 6))
+            addView(ClockUi.icon(this@SettingsActivity, R.drawable.ic_fade, p.muted).apply {
+                (layoutParams as LinearLayout.LayoutParams).marginEnd = ClockUi.dp(this@SettingsActivity, 14)
+            })
+            addView(ClockUi.label(this@SettingsActivity, getString(R.string.volume_snooze_title), p, 15f), ClockUi.lp(0, WRAP_CONTENT, 1f))
+            addView(ClockUi.SahlToggle(this@SettingsActivity, p, ClockPrefs.volumeToSnooze(this@SettingsActivity)) { on ->
+                ClockPrefs.setVolumeToSnooze(this@SettingsActivity, on)
+            })
+        }
+        defCard.addView(volRow)
         body.addView(defCard)
 
         // Section: Sahl Union & Permissions
@@ -304,9 +360,27 @@ class SettingsActivity : Activity() {
         ClockUi.applyFont(root)
     }
 
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == RC_PICK_RINGTONE && resultCode == RESULT_OK) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            ClockPrefs.setDefaultRingtone(this, uri?.toString().orEmpty())
+            render()
+        }
+    }
+
     private fun sectionHeader(text: String, p: ClockUi.Palette) =
         ClockUi.label(this, text, p, 12.5f, bold = true, color = p.emerald).apply {
             setPadding(ClockUi.dp(this@SettingsActivity, 6), ClockUi.dp(this@SettingsActivity, 16),
                 ClockUi.dp(this@SettingsActivity, 6), ClockUi.dp(this@SettingsActivity, 8))
         }
+
+    companion object {
+        private const val RC_PICK_RINGTONE = 701
+    }
 }

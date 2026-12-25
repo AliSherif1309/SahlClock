@@ -110,4 +110,24 @@ class AlarmMathTest {
         assertEquals(0L to 1L, AlarmMath.countdownParts(15_000L))
         assertEquals(0L to 0L, AlarmMath.countdownParts(0L))
     }
+
+    @Test
+    fun allSixPrayersSupportOffsetsAndClamping() {
+        val todayMap = mapOf(
+            PrayerAnchor.FAJR to ms("2026-06-01", "04:40"),
+            PrayerAnchor.SUNRISE to ms("2026-06-01", "06:05"),
+            PrayerAnchor.DHUHR to ms("2026-06-01", "12:15"),
+            PrayerAnchor.ASR to ms("2026-06-01", "15:45"),
+            PrayerAnchor.MAGHRIB to ms("2026-06-01", "18:20"),
+            PrayerAnchor.ISHA to ms("2026-06-01", "19:50"),
+        )
+        val maghribPlus15 = AlarmItem(id = 20, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.MAGHRIB, 15))
+        val dhuhrMinus20 = AlarmItem(id = 21, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.DHUHR, -20))
+        val ishaClamped = AlarmItem(id = 22, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.ISHA, 95))
+
+        assertEquals(ms("2026-06-01", "18:35"), AlarmMath.nextTriggerMillis(maghribPlus15, ms("2026-06-01", "12:00"), zone, prayerTodayMap = todayMap))
+        assertEquals(ms("2026-06-01", "11:55"), AlarmMath.nextTriggerMillis(dhuhrMinus20, ms("2026-06-01", "09:00"), zone, prayerTodayMap = todayMap))
+        assertEquals("ISHA:60", ishaClamped.prayerAnchor)
+        assertEquals(ms("2026-06-01", "20:50"), AlarmMath.nextTriggerMillis(ishaClamped, ms("2026-06-01", "12:00"), zone, prayerTodayMap = todayMap))
+    }
 }

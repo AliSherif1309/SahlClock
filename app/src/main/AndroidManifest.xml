@@ -67,6 +67,12 @@
             android:name=".SettingsActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".NightstandActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="false"
+            android:launchMode="singleTop" />
+
         <receiver
             android:name=".AlarmReceiver"
             android:exported="false" />
