@@ -173,7 +173,7 @@ class SettingsActivity : Activity() {
         val fadeValueTv = ClockUi.label(
             this,
             getString(R.string.alarm_fade_sec, NumeralFormatter.formatDigits(ClockPrefs.defaultFade(this).toString(), arabic)),
-            p, 13f, bold = true, color = p.gold,
+            p, 13f, bold = true, color = p.emerald,
         )
         val fadeHeader = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -291,8 +291,8 @@ class SettingsActivity : Activity() {
 
         // About
         body.addView(sectionHeader(getString(R.string.about_title), p))
-        val aboutCard = ClockUi.card(this, p, padDp = 16, goldBorder = true)
-        aboutCard.addView(ClockUi.label(this, "${getString(R.string.app_name)} · v${BuildConfig.VERSION_NAME}", p, 15.5f, bold = true, color = p.gold))
+        val aboutCard = ClockUi.card(this, p, padDp = 16)
+        aboutCard.addView(ClockUi.label(this, "${getString(R.string.app_name)} · v${BuildConfig.VERSION_NAME}", p, 15.5f, bold = true, color = p.ink))
         aboutCard.addView(ClockUi.label(this, getString(R.string.about_desc), p, 13.5f, color = p.muted), ClockUi.lp(top = ClockUi.dp(this, 6)))
         body.addView(aboutCard)
 
@@ -305,7 +305,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun sectionHeader(text: String, p: ClockUi.Palette) =
-        ClockUi.label(this, text, p, 12.5f, bold = true, color = p.gold).apply {
+        ClockUi.label(this, text, p, 12.5f, bold = true, color = p.emerald).apply {
             setPadding(ClockUi.dp(this@SettingsActivity, 6), ClockUi.dp(this@SettingsActivity, 16),
                 ClockUi.dp(this@SettingsActivity, 6), ClockUi.dp(this@SettingsActivity, 8))
         }
