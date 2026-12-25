@@ -5,14 +5,11 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 
 /**
- * Optional SahlAdhan Union reader with graceful standalone fallback.
- * Queries:
- *  - `content://com.sahl.adhan.union/prayer_state` (`com.sahl.permission.UNION_READ`)
- *  - `content://com.sahl.adhan.union/prayers` (today & tomorrow Fajr timestamps)
+ * Optional SahlAdhan Union reader with graceful standalone fallback for ALL 6 daily prayers:
+ * FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA.
  */
 object AdhanUnionClient {
     const val PKG_SAHL_ADHAN = "com.sahl.adhan"
@@ -25,6 +22,8 @@ object AdhanUnionClient {
         val fromUnion: Boolean,
         val nextPrayerName: String = "",
         val nextPrayerEpochMs: Long = 0L,
+        val todayByPrayer: Map<String, Long> = emptyMap(),
+        val tomorrowByPrayer: Map<String, Long> = emptyMap(),
     )
 
     fun queryFajr(
@@ -34,11 +33,9 @@ object AdhanUnionClient {
     ): FajrInfo {
         val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
         val tomorrow = today.plusDays(1)
-        val fallbackToday = AlarmMath.defaultFajrEpoch(today, zone)
-        val fallbackTomorrow = AlarmMath.defaultFajrEpoch(tomorrow, zone)
 
-        var todayMs = 0L
-        var tomorrowMs = 0L
+        val todayMap = mutableMapOf<String, Long>()
+        val tomorrowMap = mutableMapOf<String, Long>()
         var nextName = ""
         var nextEpoch = 0L
         var connected = false
@@ -52,44 +49,59 @@ object AdhanUnionClient {
                     val eIdx = c.getColumnIndex("next_prayer_epoch_ms")
                     if (nIdx >= 0 && !c.isNull(nIdx)) nextName = c.getString(nIdx).orEmpty().uppercase()
                     if (eIdx >= 0 && !c.isNull(eIdx)) nextEpoch = c.getLong(eIdx)
-                    if (nextName == "FAJR" && nextEpoch > 0L) {
+                    if (nextName in PrayerAnchor.ALL_PRAYERS && nextEpoch > 0L) {
                         val date = Instant.ofEpochMilli(nextEpoch).atZone(zone).toLocalDate()
-                        if (date == today) todayMs = nextEpoch
-                        else if (date == tomorrow) tomorrowMs = nextEpoch
+                        if (date == today) todayMap[nextName] = nextEpoch
+                        else if (date == tomorrow) tomorrowMap[nextName] = nextEpoch
                     }
                 }
             }
         }
 
-        // 2. Query /prayers for exact today & tomorrow Fajr (index = 0)
+        // 2. Query /prayers for exact today & tomorrow times across all 6 prayers
         runCatching {
             context.contentResolver.query(Uri.parse(PRAYERS_URI), null, null, null, null)?.use { c ->
                 val iIdx = c.getColumnIndex("index")
+                val nIdx = c.getColumnIndex("name")
                 val tIdx = c.getColumnIndex("time")
-                if (iIdx >= 0 && tIdx >= 0) {
+                if (tIdx >= 0) {
                     while (c.moveToNext()) {
-                        if (c.getInt(iIdx) == 0) {
-                            val time = c.getLong(tIdx)
-                            val date = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
-                            if (date == today) {
-                                todayMs = time
-                                connected = true
-                            } else if (date == tomorrow) {
-                                tomorrowMs = time
-                                connected = true
-                            }
+                        val prayerName = when {
+                            iIdx >= 0 && !c.isNull(iIdx) -> PrayerAnchor.indexToPrayer(c.getInt(iIdx))
+                            nIdx >= 0 && !c.isNull(nIdx) -> c.getString(nIdx).orEmpty().uppercase().takeIf { it in PrayerAnchor.ALL_PRAYERS }
+                            else -> null
+                        } ?: continue
+                        val time = c.getLong(tIdx)
+                        if (time <= 0L) continue
+                        val date = Instant.ofEpochMilli(time).atZone(zone).toLocalDate()
+                        if (date == today) {
+                            todayMap[prayerName] = time
+                            connected = true
+                        } else if (date == tomorrow) {
+                            tomorrowMap[prayerName] = time
+                            connected = true
                         }
                     }
                 }
             }
         }
 
+        // Fill graceful standalone fallbacks for any missing prayers
+        val finalToday = LinkedHashMap<String, Long>()
+        val finalTomorrow = LinkedHashMap<String, Long>()
+        for (p in PrayerAnchor.ALL_PRAYERS) {
+            finalToday[p] = todayMap[p]?.takeIf { it > 0L } ?: AlarmMath.defaultPrayerEpoch(p, today, zone)
+            finalTomorrow[p] = tomorrowMap[p]?.takeIf { it > 0L } ?: AlarmMath.defaultPrayerEpoch(p, tomorrow, zone)
+        }
+
         val info = FajrInfo(
-            todayMs = if (todayMs > 0L) todayMs else fallbackToday,
-            tomorrowMs = if (tomorrowMs > 0L) tomorrowMs else fallbackTomorrow,
+            todayMs = finalToday[PrayerAnchor.FAJR] ?: AlarmMath.defaultFajrEpoch(today, zone),
+            tomorrowMs = finalTomorrow[PrayerAnchor.FAJR] ?: AlarmMath.defaultFajrEpoch(tomorrow, zone),
             fromUnion = connected,
             nextPrayerName = nextName,
             nextPrayerEpochMs = nextEpoch,
+            todayByPrayer = finalToday,
+            tomorrowByPrayer = finalTomorrow,
         )
         ClockPrefs.saveFajrCache(context, info)
         return info

@@ -9,6 +9,8 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -47,6 +49,7 @@ class MainActivity : Activity() {
     private var last24h = false
 
     private var fajrInfo = AdhanUnionClient.FajrInfo(0L, 0L, false)
+    private var pendingRingtoneCallback: ((String) -> Unit)? = null
 
     private lateinit var contentHost: FrameLayout
     private lateinit var navRow: LinearLayout
@@ -105,11 +108,7 @@ class MainActivity : Activity() {
         ClockUi.edgeToEdge(this)
         currentTab = intent.getIntExtra(EXTRA_TAB, TAB_ALARMS).coerceIn(0, 3)
 
-        fajrInfo = AdhanUnionClient.FajrInfo(
-            todayMs = ClockPrefs.cachedFajrToday(this),
-            tomorrowMs = ClockPrefs.cachedFajrTomorrow(this),
-            fromUnion = ClockPrefs.cachedFajrFromUnion(this),
-        )
+        fajrInfo = ClockPrefs.cachedPrayerInfo(this)
 
         recordDisplayState()
         buildShell()
@@ -229,6 +228,9 @@ class MainActivity : Activity() {
         titleCol.addView(topSubtitle)
         topBar.addView(titleCol, ClockUi.lp(0, WRAP_CONTENT, 1f))
 
+        topBar.addView(ClockUi.iconButton(this, R.drawable.ic_moon, getString(R.string.nightstand_open), p, p.gold) {
+            startActivity(Intent(this, NightstandActivity::class.java))
+        })
         topBar.addView(ClockUi.iconButton(this, R.drawable.ic_settings, getString(R.string.settings), p, p.ink) {
             startActivity(Intent(this, SettingsActivity::class.java))
         })
@@ -372,6 +374,8 @@ class MainActivity : Activity() {
             zone = ZoneId.systemDefault(),
             fajrTodayMs = fajrInfo.todayMs,
             fajrTomorrowMs = fajrInfo.tomorrowMs,
+            prayerTodayMap = fajrInfo.todayByPrayer,
+            prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
         )
         topSubtitle.text = if (next != null) {
             "${getString(R.string.alarm_next_prefix)} · ${formatCountdown(next.second - System.currentTimeMillis(), arabic)}"
@@ -414,7 +418,11 @@ class MainActivity : Activity() {
         }
 
         // Next Alarm Hero Card
-        val next = AlarmMath.findNextAlarm(alarms, System.currentTimeMillis(), ZoneId.systemDefault(), fajrInfo.todayMs, fajrInfo.tomorrowMs)
+        val next = AlarmMath.findNextAlarm(
+            alarms, System.currentTimeMillis(), ZoneId.systemDefault(),
+            fajrInfo.todayMs, fajrInfo.tomorrowMs,
+            fajrInfo.todayByPrayer, fajrInfo.tomorrowByPrayer,
+        )
         val hero = ClockUi.card(this, p, padDp = 16)
         if (next != null) {
             val zdt = Instant.ofEpochMilli(next.second).atZone(ZoneId.systemDefault())
@@ -432,9 +440,12 @@ class MainActivity : Activity() {
             hero.addView(ClockUi.label(this, getString(R.string.alarm_empty_sub), p, 13f, color = p.muted),
                 ClockUi.lp(top = ClockUi.dp(this, 4)))
         }
-        col.addView(hero, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
+        col.addView(hero, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
 
-        // Smart Fajr Prayer-Linked Bar (SahlAdhan Union + graceful standalone fallback)
+        // Bedtime & Wind-Down Card (وضع النوم)
+        col.addView(buildBedtimeCard(p, arabic, is24), ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+
+        // All-Prayer Smart Alarms Bar (SahlAdhan Union + graceful standalone fallback)
         val fajrCard = ClockUi.card(this, p, padDp = 14)
         val fajrHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         fajrHeader.addView(ClockUi.icon(this, R.drawable.ic_mosque, p.emerald, 20).apply {
@@ -442,13 +453,14 @@ class MainActivity : Activity() {
         })
         fajrHeader.addView(ClockUi.label(this, getString(R.string.prayer_section_title), p, 14.5f, bold = true),
             ClockUi.lp(0, WRAP_CONTENT, 1f))
-        val fajrBaseMs = if (fajrInfo.todayMs > System.currentTimeMillis()) fajrInfo.todayMs
-        else if (fajrInfo.tomorrowMs > 0L) fajrInfo.tomorrowMs
-        else AlarmMath.defaultFajrEpoch(java.time.LocalDate.now(), ZoneId.systemDefault())
-        val fz = Instant.ofEpochMilli(fajrBaseMs).atZone(ZoneId.systemDefault())
+        val nextPrayerName = fajrInfo.nextPrayerName.takeIf { it in PrayerAnchor.ALL_PRAYERS } ?: PrayerAnchor.FAJR
+        val nextPrayerMs = fajrInfo.todayByPrayer[nextPrayerName]?.takeIf { it > System.currentTimeMillis() }
+            ?: fajrInfo.tomorrowByPrayer[nextPrayerName]?.takeIf { it > 0L }
+            ?: AlarmMath.defaultPrayerEpoch(nextPrayerName, java.time.LocalDate.now(), ZoneId.systemDefault())
+        val fz = Instant.ofEpochMilli(nextPrayerMs).atZone(ZoneId.systemDefault())
         val (ft, fap) = NumeralFormatter.formatClock(fz.hour, fz.minute, is24, arabic, getString(R.string.am), getString(R.string.pm))
-        val fajrTimeStr = if (fap.isNotEmpty()) "$ft $fap" else ft
-        fajrHeader.addView(ClockUi.label(this, getString(R.string.prayer_next_hint, fajrTimeStr), p, 12f, color = p.emerald))
+        val pTimeStr = if (fap.isNotEmpty()) "$ft $fap" else ft
+        fajrHeader.addView(ClockUi.label(this, "${prayerDisplayName(nextPrayerName)} · $pTimeStr", p, 12f, color = p.emerald))
         fajrCard.addView(fajrHeader)
 
         fajrCard.addView(
@@ -463,15 +475,20 @@ class MainActivity : Activity() {
         val presetScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val smartOptions = listOf(
-            Triple("FAJR:-30", getString(R.string.prayer_fajr_m30), -30),
-            Triple("FAJR:-15", getString(R.string.prayer_fajr_m15), -15),
-            Triple("FAJR:0", getString(R.string.prayer_fajr_at), 0),
+            "FAJR:-30" to getString(R.string.prayer_fajr_m30),
+            "FAJR:-15" to getString(R.string.prayer_fajr_m15),
+            "FAJR:0" to getString(R.string.prayer_fajr_at),
+            "SUNRISE:0" to getString(R.string.prayer_name_sunrise),
+            "DHUHR:0" to getString(R.string.prayer_name_dhuhr),
+            "ASR:0" to getString(R.string.prayer_name_asr),
+            "MAGHRIB:0" to getString(R.string.prayer_name_maghrib),
+            "ISHA:0" to getString(R.string.prayer_name_isha),
         )
-        smartOptions.forEachIndexed { idx, (anchor, label, _) ->
+        smartOptions.forEachIndexed { idx, (anchor, label) ->
             val exists = alarms.any { it.prayerAnchor == anchor && it.enabled }
             presetRow.addView(
                 ClockUi.chip(this, label, p, selected = exists, iconRes = R.drawable.ic_mosque) {
-                    addQuickFajrAlarm(anchor, label)
+                    addQuickPrayerAlarm(anchor, label)
                 },
                 ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = if (idx > 0) ClockUi.dp(this, 8) else 0),
             )
@@ -492,7 +509,12 @@ class MainActivity : Activity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            val (dispH, dispM) = AlarmMath.displayHourMinute(alarm, ZoneId.systemDefault(), fajrInfo.todayMs, fajrInfo.tomorrowMs)
+            val (dispH, dispM) = AlarmMath.displayHourMinute(
+                alarm, ZoneId.systemDefault(),
+                fajrInfo.todayMs, fajrInfo.tomorrowMs,
+                prayerTodayMap = fajrInfo.todayByPrayer,
+                prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
+            )
             val (timeStr, periodStr) = NumeralFormatter.formatClock(dispH, dispM, is24, arabic, getString(R.string.am), getString(R.string.pm))
             val timeBox = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
             timeBox.addView(ClockUi.label(this, timeStr, p, 34f, bold = true, color = if (alarm.enabled) p.ink else p.muted))
@@ -516,17 +538,27 @@ class MainActivity : Activity() {
             metaRow.addView(ClockUi.label(this, metaText, p, 13f, color = p.muted), ClockUi.lp(0, WRAP_CONTENT, 1f))
 
             if (alarm.isPrayerLinked) {
+                val pName = prayerDisplayName(alarm.prayerName())
                 val off = alarm.prayerOffsetMinutes()
-                val badgeTxt = if (off == 0) getString(R.string.prayer_fajr_badge)
-                else getString(R.string.prayer_fajr_offset_badge, NumeralFormatter.formatDigits(off.toString(), arabic))
-                metaRow.addView(ClockUi.label(this, badgeTxt, p, 11.5f, bold = true, color = p.emerald).apply {
+                val badgeTxt = if (off == 0) pName
+                else "$pName ${NumeralFormatter.formatDigits(AlarmMath.formatOffsetSigned(off), arabic)}m"
+                metaRow.addView(ClockUi.label(this, badgeTxt, p, 11f, bold = true, color = p.emerald).apply {
                     background = ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@MainActivity, 10))
                     setPadding(ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2),
                         ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2))
                 })
             }
+            if (alarm.hasChallenge()) {
+                val chTxt = if (alarm.challengeType == AlarmItem.CHALLENGE_MATH) getString(R.string.challenge_badge_math)
+                else getString(R.string.challenge_badge_shake)
+                metaRow.addView(ClockUi.label(this, chTxt, p, 11f, bold = true, color = p.gold).apply {
+                    background = ClockUi.shape(p.surfaceAlt, ClockUi.dp(this@MainActivity, 10), ClockUi.dp(this@MainActivity, 1), p.gold)
+                    setPadding(ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2),
+                        ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2))
+                }, ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = ClockUi.dp(this, 6)))
+            }
             if (alarm.snoozedUntilMs > System.currentTimeMillis()) {
-                metaRow.addView(ClockUi.label(this, getString(R.string.alarm_snoozed_badge), p, 11.5f, bold = true, color = p.emerald).apply {
+                metaRow.addView(ClockUi.label(this, getString(R.string.alarm_snoozed_badge), p, 11f, bold = true, color = p.emerald).apply {
                     background = ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@MainActivity, 10))
                     setPadding(ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2),
                         ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2))
@@ -540,7 +572,209 @@ class MainActivity : Activity() {
         return scroll
     }
 
-    private fun addQuickFajrAlarm(anchor: String, label: String) {
+    private fun prayerDisplayName(prayer: String?): String = when (prayer) {
+        PrayerAnchor.FAJR -> getString(R.string.prayer_name_fajr)
+        PrayerAnchor.SUNRISE -> getString(R.string.prayer_name_sunrise)
+        PrayerAnchor.DHUHR -> getString(R.string.prayer_name_dhuhr)
+        PrayerAnchor.ASR -> getString(R.string.prayer_name_asr)
+        PrayerAnchor.MAGHRIB -> getString(R.string.prayer_name_maghrib)
+        PrayerAnchor.ISHA -> getString(R.string.prayer_name_isha)
+        else -> getString(R.string.prayer_name_fajr)
+    }
+
+    private fun buildBedtimeCard(p: ClockUi.Palette, arabic: Boolean, is24: Boolean): View {
+        val cfg = ClockPrefs.loadBedtime(this)
+        val card = ClockUi.card(this, p, padDp = 14)
+        card.isClickable = true
+        card.isFocusable = true
+        card.background = ClockUi.ripple(card.background, p.emerald, ClockUi.dp(this, 20))
+        card.setOnClickListener { openBedtimeEditor() }
+
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val arcBox = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(ClockUi.dp(this@MainActivity, 84), ClockUi.dp(this@MainActivity, 84)).apply {
+                marginEnd = ClockUi.dp(this@MainActivity, 14)
+            }
+        }
+        arcBox.addView(ClockUi.SleepArcView(this, p).apply { config = cfg }, FrameLayout.LayoutParams(MATCH_PARENT, MATCH_PARENT))
+        val (dh, dm) = BedtimeMath.durationParts(cfg)
+        val durStr = getString(
+            R.string.bedtime_duration_short,
+            NumeralFormatter.formatDigits(dh.toString(), arabic),
+            NumeralFormatter.formatDigits(dm.toString(), arabic),
+        )
+        arcBox.addView(ClockUi.label(this, durStr, p, 11.5f, bold = true, color = p.ink).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+        }, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, Gravity.CENTER))
+        row.addView(arcBox)
+
+        val infoCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        infoCol.addView(ClockUi.label(this, getString(R.string.bedtime_title), p, 14.5f, bold = true, color = p.emerald))
+        val (bt, bap) = NumeralFormatter.formatClock(cfg.bedHour, cfg.bedMinute, is24, arabic, getString(R.string.am), getString(R.string.pm))
+        val (wt, wap) = NumeralFormatter.formatClock(cfg.wakeHour, cfg.wakeMinute, is24, arabic, getString(R.string.am), getString(R.string.pm))
+        val bedStr = if (bap.isNotEmpty()) "$bt $bap" else bt
+        val wakeStr = if (wap.isNotEmpty()) "$wt $wap" else wt
+        infoCol.addView(ClockUi.label(this, "$bedStr → $wakeStr", p, 15.5f, bold = true, color = p.ink),
+            ClockUi.lp(top = ClockUi.dp(this, 2)))
+        val qLabel = when (BedtimeMath.quality(cfg)) {
+            BedtimeMath.SleepQuality.OPTIMAL -> getString(R.string.bedtime_quality_optimal)
+            BedtimeMath.SleepQuality.SHORT -> getString(R.string.bedtime_quality_short)
+            BedtimeMath.SleepQuality.EXTENDED -> getString(R.string.bedtime_quality_extended)
+        }
+        infoCol.addView(ClockUi.label(this, qLabel, p, 12f, color = p.muted), ClockUi.lp(top = ClockUi.dp(this, 2)))
+        row.addView(infoCol, ClockUi.lp(0, WRAP_CONTENT, 1f))
+
+        row.addView(ClockUi.SahlToggle(this, p, cfg.enabled) { on ->
+            val updated = ClockPrefs.loadBedtime(this).copy(enabled = on)
+            ClockPrefs.saveBedtime(this, updated)
+            AlarmScheduler.scheduleBedtimeReminder(this)
+            renderTab()
+        })
+
+        card.addView(row)
+        return card
+    }
+
+    private fun openBedtimeEditor() {
+        val p = ClockUi.palette(this)
+        val arabic = ClockPrefs.useArabicNumerals(this)
+        val cur = ClockPrefs.loadBedtime(this)
+        var bedH = cur.bedHour
+        var bedM = cur.bedMinute
+        var wakeH = cur.wakeHour
+        var wakeM = cur.wakeMinute
+        var remBefore = cur.reminderMinutesBefore
+        var enabled = cur.enabled
+
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+
+        val previewTv = ClockUi.label(this, "", p, 14f, bold = true, color = p.emerald).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+        }
+        val arcView = ClockUi.SleepArcView(this, p).apply {
+            layoutParams = LinearLayout.LayoutParams(ClockUi.dp(this@MainActivity, 144), ClockUi.dp(this@MainActivity, 144)).apply {
+                gravity = Gravity.CENTER_HORIZONTAL
+                bottomMargin = ClockUi.dp(this@MainActivity, 6)
+            }
+        }
+        fun refreshPreview() {
+            val draft = BedtimeConfig(bedH, bedM, wakeH, wakeM, true, remBefore)
+            arcView.config = draft
+            val (dh, dm) = BedtimeMath.durationParts(draft)
+            previewTv.text = getString(
+                R.string.bedtime_duration_short,
+                NumeralFormatter.formatDigits(dh.toString(), arabic),
+                NumeralFormatter.formatDigits(dm.toString(), arabic),
+            )
+        }
+        content.addView(arcView)
+        content.addView(previewTv, ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, bottom = ClockUi.dp(this, 12)))
+
+        // Bedtime steppers
+        content.addView(ClockUi.label(this, getString(R.string.bedtime_sleep_at), p, 12.5f, bold = true, color = p.emerald),
+            ClockUi.lp(bottom = ClockUi.dp(this, 4)))
+        val bedRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        bedRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_hour), p,
+            { NumeralFormatter.formatDigits(NumeralFormatter.pad2(bedH), arabic) },
+            { bedH = (bedH + 1) % 24; refreshPreview() }, { bedH = (bedH + 23) % 24; refreshPreview() }))
+        bedRow.addView(ClockUi.label(this, ":", p, 28f, bold = true).apply {
+            setPadding(ClockUi.dp(this@MainActivity, 10), ClockUi.dp(this@MainActivity, 18), ClockUi.dp(this@MainActivity, 10), 0)
+        })
+        bedRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_minute), p,
+            { NumeralFormatter.formatDigits(NumeralFormatter.pad2(bedM), arabic) },
+            { bedM = (bedM + 5) % 60; refreshPreview() }, { bedM = (bedM + 55) % 60; refreshPreview() }))
+        content.addView(bedRow, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+
+        // Wake time steppers
+        content.addView(ClockUi.label(this, getString(R.string.bedtime_wake_at), p, 12.5f, bold = true, color = p.gold),
+            ClockUi.lp(bottom = ClockUi.dp(this, 4)))
+        val wakeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        wakeRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_hour), p,
+            { NumeralFormatter.formatDigits(NumeralFormatter.pad2(wakeH), arabic) },
+            { wakeH = (wakeH + 1) % 24; refreshPreview() }, { wakeH = (wakeH + 23) % 24; refreshPreview() }))
+        wakeRow.addView(ClockUi.label(this, ":", p, 28f, bold = true).apply {
+            setPadding(ClockUi.dp(this@MainActivity, 10), ClockUi.dp(this@MainActivity, 18), ClockUi.dp(this@MainActivity, 10), 0)
+        })
+        wakeRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_minute), p,
+            { NumeralFormatter.formatDigits(NumeralFormatter.pad2(wakeM), arabic) },
+            { wakeM = (wakeM + 5) % 60; refreshPreview() }, { wakeM = (wakeM + 55) % 60; refreshPreview() }))
+        content.addView(wakeRow, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+
+        // Reminder chips (15 / 30 / 60 min before)
+        content.addView(ClockUi.label(this, getString(R.string.bedtime_reminder_label), p, 12.5f, bold = true, color = p.emerald),
+            ClockUi.lp(bottom = ClockUi.dp(this, 6)))
+        val remRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        fun rebuildRem() {
+            remRow.removeAllViews()
+            listOf(15, 30, 60).forEachIndexed { idx, mins ->
+                val lbl = getString(R.string.minutes_label, NumeralFormatter.formatDigits(mins.toString(), arabic))
+                remRow.addView(ClockUi.chip(this, lbl, p, selected = remBefore == mins) {
+                    remBefore = mins; rebuildRem()
+                }, ClockUi.lp(0, WRAP_CONTENT, 1f, start = if (idx > 0) ClockUi.dp(this, 8) else 0))
+            }
+        }
+        rebuildRem()
+        content.addView(remRow, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+
+        val enRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        enRow.addView(ClockUi.label(this, getString(R.string.bedtime_enable_reminder), p, 14.5f, bold = true), ClockUi.lp(0, WRAP_CONTENT, 1f))
+        enRow.addView(ClockUi.SahlToggle(this, p, enabled) { enabled = it })
+        content.addView(enRow, ClockUi.lp(bottom = ClockUi.dp(this, 8)))
+
+        var syncWakeAlarm = false
+        val syncRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+        syncRow.addView(ClockUi.label(this, getString(R.string.bedtime_sync_wake_alarm), p, 14.5f, bold = true), ClockUi.lp(0, WRAP_CONTENT, 1f))
+        syncRow.addView(ClockUi.SahlToggle(this, p, false) { syncWakeAlarm = it })
+        content.addView(syncRow)
+
+        refreshPreview()
+        ClockUi.bottomSheet(this, getString(R.string.bedtime_title), content, actions = listOf(
+            ClockUi.Action(getString(R.string.cancel)),
+            ClockUi.Action(getString(R.string.save), primary = true) {
+                ClockPrefs.saveBedtime(this, BedtimeConfig(bedH, bedM, wakeH, wakeM, enabled, remBefore))
+                AlarmScheduler.scheduleBedtimeReminder(this)
+                if (syncWakeAlarm) {
+                    val wakeLabel = getString(R.string.bedtime_wake_alarm_label)
+                    val list = ClockPrefs.loadAlarms(this).toMutableList()
+                    val existingIdx = list.indexOfFirst { it.label == wakeLabel && !it.isPrayerLinked }
+                    val wakeItem = if (existingIdx >= 0) {
+                        list[existingIdx].copy(hour = wakeH, minute = wakeM, repeatDays = AlarmItem.ALL_DAYS, enabled = true, snoozedUntilMs = 0L)
+                            .also { list[existingIdx] = it }
+                    } else {
+                        AlarmItem(
+                            id = System.currentTimeMillis(),
+                            hour = wakeH,
+                            minute = wakeM,
+                            repeatDays = AlarmItem.ALL_DAYS,
+                            label = wakeLabel,
+                            enabled = true,
+                            vibrate = ClockPrefs.defaultVibrate(this),
+                            fadeInSeconds = ClockPrefs.defaultFade(this),
+                            snoozeMinutes = ClockPrefs.defaultSnooze(this),
+                        ).also { list.add(it) }
+                    }
+                    ClockPrefs.saveAlarms(this, list)
+                    AlarmScheduler.scheduleAlarm(
+                        this, wakeItem,
+                        fajrTodayMs = fajrInfo.todayMs,
+                        fajrTomorrowMs = fajrInfo.tomorrowMs,
+                        prayerTodayMap = fajrInfo.todayByPrayer,
+                        prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
+                    )
+                    ClockWidgetProvider.updateAll(this)
+                }
+                renderTab()
+            },
+        ))
+    }
+
+    private fun addQuickPrayerAlarm(anchor: String, label: String) {
         val alarms = ClockPrefs.loadAlarms(this).toMutableList()
         val existingIdx = alarms.indexOfFirst { it.prayerAnchor == anchor }
         val item = if (existingIdx >= 0) {
@@ -560,7 +794,13 @@ class MainActivity : Activity() {
             ).also { alarms.add(it) }
         }
         ClockPrefs.saveAlarms(this, alarms)
-        val trigger = AlarmScheduler.scheduleAlarm(this, item, fajrInfo.todayMs, fajrInfo.tomorrowMs)
+        val trigger = AlarmScheduler.scheduleAlarm(
+            this, item,
+            fajrTodayMs = fajrInfo.todayMs,
+            fajrTomorrowMs = fajrInfo.tomorrowMs,
+            prayerTodayMap = fajrInfo.todayByPrayer,
+            prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
+        )
         ClockWidgetProvider.updateAll(this)
         Toast.makeText(
             this,
@@ -578,7 +818,13 @@ class MainActivity : Activity() {
         ClockPrefs.saveAlarms(this, updated)
         val item = updated.firstOrNull { it.id == id }
         if (item != null && enabled) {
-            val trigger = AlarmScheduler.scheduleAlarm(this, item, fajrInfo.todayMs, fajrInfo.tomorrowMs)
+            val trigger = AlarmScheduler.scheduleAlarm(
+                this, item,
+                fajrTodayMs = fajrInfo.todayMs,
+                fajrTomorrowMs = fajrInfo.tomorrowMs,
+                prayerTodayMap = fajrInfo.todayByPrayer,
+                prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
+            )
             if (trigger != null) {
                 Toast.makeText(
                     this,
@@ -606,45 +852,106 @@ class MainActivity : Activity() {
         var vibrate = existing?.vibrate ?: ClockPrefs.defaultVibrate(this)
         var fadeSec = existing?.fadeInSeconds ?: ClockPrefs.defaultFade(this)
         var snoozeMin = existing?.snoozeMinutes ?: ClockPrefs.defaultSnooze(this)
-        val prayerAnchor = existing?.prayerAnchor.orEmpty()
+        var usePrayer = existing?.isPrayerLinked == true
+        var selectedPrayer = existing?.prayerName() ?: PrayerAnchor.FAJR
+        var prayerOffset = existing?.prayerOffsetMinutes() ?: 0
+        var challengeType = existing?.challengeType ?: AlarmItem.CHALLENGE_NONE
+        var challengeLevel = existing?.challengeLevel ?: AlarmItem.LEVEL_EASY
+        var shakeTarget = existing?.shakeTarget ?: 10
+        var ringtoneUri = existing?.ringtoneUri ?: ""
 
         val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
-        // Time stepper row (hidden for prayer-linked alarms whose time tracks Fajr)
-        if (prayerAnchor.isBlank()) {
-            val timeRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+        // Mode toggle: Clock Time vs Prayer-Linked
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val modeContainer = FrameLayout(this)
+
+        fun buildTimeOrPrayerSection() {
+            modeRow.removeAllViews()
+            modeRow.addView(ClockUi.chip(this, getString(R.string.alarm_mode_clock), p, selected = !usePrayer, iconRes = R.drawable.ic_tab_alarm) {
+                usePrayer = false; buildTimeOrPrayerSection()
+            }, ClockUi.lp(0, WRAP_CONTENT, 1f))
+            modeRow.addView(ClockUi.chip(this, getString(R.string.alarm_mode_prayer), p, selected = usePrayer, iconRes = R.drawable.ic_mosque) {
+                usePrayer = true; buildTimeOrPrayerSection()
+            }, ClockUi.lp(0, WRAP_CONTENT, 1f, start = ClockUi.dp(this, 8)))
+
+            modeContainer.removeAllViews()
+            if (!usePrayer) {
+                val timeRow = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER
+                }
+                val hrCol = ClockUi.stepperColumn(
+                    this, getString(R.string.alarm_hour), p,
+                    getValue = { NumeralFormatter.formatDigits(NumeralFormatter.pad2(hour), arabic) },
+                    onUp = { hour = (hour + 1) % 24 },
+                    onDown = { hour = (hour + 23) % 24 },
+                )
+                val minCol = ClockUi.stepperColumn(
+                    this, getString(R.string.alarm_minute), p,
+                    getValue = { NumeralFormatter.formatDigits(NumeralFormatter.pad2(minute), arabic) },
+                    onUp = { minute = (minute + 1) % 60 },
+                    onDown = { minute = (minute + 59) % 60 },
+                )
+                timeRow.addView(hrCol)
+                timeRow.addView(ClockUi.label(this, ":", p, 32f, bold = true, color = p.ink).apply {
+                    setPadding(ClockUi.dp(this@MainActivity, 14), ClockUi.dp(this@MainActivity, 18), ClockUi.dp(this@MainActivity, 14), 0)
+                })
+                timeRow.addView(minCol)
+                modeContainer.addView(timeRow)
+            } else {
+                val pCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                val pChipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+                val pChipsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val previewTv = ClockUi.label(this, "", p, 14f, bold = true, color = p.emerald).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                }
+                fun updatePrayerPreview() {
+                    val anchor = PrayerAnchor.format(selectedPrayer, prayerOffset)
+                    val draft = AlarmItem(id = 0L, hour = 5, minute = 0, prayerAnchor = anchor, repeatDays = repeatDays)
+                    val (dh, dm) = AlarmMath.displayHourMinute(
+                        draft, ZoneId.systemDefault(),
+                        fajrInfo.todayMs, fajrInfo.tomorrowMs,
+                        prayerTodayMap = fajrInfo.todayByPrayer,
+                        prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
+                    )
+                    val (t, ap) = NumeralFormatter.formatClock(dh, dm, is24, arabic, getString(R.string.am), getString(R.string.pm))
+                    val offTxt = if (prayerOffset == 0) getString(R.string.prayer_at_time)
+                    else getString(R.string.prayer_offset_min, NumeralFormatter.formatDigits(AlarmMath.formatOffsetSigned(prayerOffset), arabic))
+                    previewTv.text = "${prayerDisplayName(selectedPrayer)} ($offTxt) → ${if (ap.isNotEmpty()) "$t $ap" else t}"
+                }
+                fun rebuildPrayerChips() {
+                    pChipsRow.removeAllViews()
+                    PrayerAnchor.ALL_PRAYERS.forEachIndexed { idx, pr ->
+                        pChipsRow.addView(
+                            ClockUi.chip(this, prayerDisplayName(pr), p, selected = selectedPrayer == pr) {
+                                selectedPrayer = pr
+                                rebuildPrayerChips()
+                                updatePrayerPreview()
+                            },
+                            ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = if (idx > 0) ClockUi.dp(this, 6) else 0),
+                        )
+                    }
+                    ClockUi.applyFont(pChipsRow)
+                }
+                rebuildPrayerChips()
+                pChipsScroll.addView(pChipsRow)
+                pCol.addView(pChipsScroll, ClockUi.lp(bottom = ClockUi.dp(this, 10)))
+                pCol.addView(previewTv, ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, bottom = ClockUi.dp(this, 6)))
+                pCol.addView(ClockUi.SahlSlider(this, p, PrayerAnchor.MIN_OFFSET, PrayerAnchor.MAX_OFFSET, prayerOffset) { v ->
+                    prayerOffset = v
+                    updatePrayerPreview()
+                }, ClockUi.lp(bottom = ClockUi.dp(this, 4)))
+                updatePrayerPreview()
+                modeContainer.addView(pCol)
             }
-            val hrCol = ClockUi.stepperColumn(
-                this, getString(R.string.alarm_hour), p,
-                getValue = { NumeralFormatter.formatDigits(NumeralFormatter.pad2(hour), arabic) },
-                onUp = { hour = (hour + 1) % 24 },
-                onDown = { hour = (hour + 23) % 24 },
-            )
-            val minCol = ClockUi.stepperColumn(
-                this, getString(R.string.alarm_minute), p,
-                getValue = { NumeralFormatter.formatDigits(NumeralFormatter.pad2(minute), arabic) },
-                onUp = { minute = (minute + 1) % 60 },
-                onDown = { minute = (minute + 59) % 60 },
-            )
-            timeRow.addView(hrCol)
-            timeRow.addView(ClockUi.label(this, ":", p, 32f, bold = true, color = p.ink).apply {
-                setPadding(ClockUi.dp(this@MainActivity, 14), ClockUi.dp(this@MainActivity, 18), ClockUi.dp(this@MainActivity, 14), 0)
-            })
-            timeRow.addView(minCol)
-            content.addView(timeRow, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
-        } else {
-            val (dh, dm) = AlarmMath.displayHourMinute(existing!!, ZoneId.systemDefault(), fajrInfo.todayMs, fajrInfo.tomorrowMs)
-            val (t, ap) = NumeralFormatter.formatClock(dh, dm, is24, arabic, getString(R.string.am), getString(R.string.pm))
-            content.addView(
-                ClockUi.chip(this, "${existing.label} · ${if (ap.isNotEmpty()) "$t $ap" else t}", p, selected = true, iconRes = R.drawable.ic_mosque) {},
-                LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
-                    gravity = Gravity.CENTER_HORIZONTAL
-                    bottomMargin = ClockUi.dp(this@MainActivity, 14)
-                },
-            )
+            ClockUi.applyFont(modeRow)
+            ClockUi.applyFont(modeContainer)
         }
+        buildTimeOrPrayerSection()
+        content.addView(modeRow, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+        content.addView(modeContainer, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
 
         // Label input
         val labelField = ClockUi.field(this, getString(R.string.alarm_label_hint), p).apply {
@@ -652,10 +959,9 @@ class MainActivity : Activity() {
         }
         content.addView(labelField, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
 
-        // Repeat day pills (Mon..Sun)
+        // Repeat day pills (Mon..Sun) + 1-tap quick presets
         content.addView(ClockUi.label(this, getString(R.string.alarm_repeat), p, 12.5f, bold = true, color = p.emerald),
             ClockUi.lp(bottom = ClockUi.dp(this, 6)))
-        val dayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
         val dayDefs = listOf(
             AlarmItem.MON to R.string.alarm_day_mon,
             AlarmItem.TUE to R.string.alarm_day_tue,
@@ -665,31 +971,58 @@ class MainActivity : Activity() {
             AlarmItem.SAT to R.string.alarm_day_sat,
             AlarmItem.SUN to R.string.alarm_day_sun,
         )
-        dayDefs.forEachIndexed { idx, (bit, res) ->
-            val pill = TextView(this).apply {
-                text = getString(res)
-                textSize = 13f
-                gravity = Gravity.CENTER
-                textAlignment = View.TEXT_ALIGNMENT_CENTER
-                setTypeface(ClockUi.font(this@MainActivity), Typeface.BOLD)
-                fun style(active: Boolean) {
+        val dayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        val repeatPresetsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val repeatPresetsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+
+        fun rebuildRepeatControls() {
+            repeatPresetsRow.removeAllViews()
+            val weekendMask = if (ClockPrefs.isArabic(this)) AlarmItem.FRI or AlarmItem.SAT else AlarmItem.SAT or AlarmItem.SUN
+            val weekdayMask = if (ClockPrefs.isArabic(this)) AlarmItem.WEEKDAYS_SUN_THU else AlarmItem.WEEKDAYS_MON_FRI
+            listOf(
+                0 to R.string.alarm_once,
+                AlarmItem.ALL_DAYS to R.string.alarm_daily,
+                weekdayMask to R.string.alarm_weekdays,
+                weekendMask to R.string.alarm_weekends,
+            ).forEachIndexed { idx, (mask, res) ->
+                repeatPresetsRow.addView(
+                    ClockUi.chip(this, getString(res), p, selected = repeatDays == mask) {
+                        repeatDays = mask
+                        rebuildRepeatControls()
+                    },
+                    ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = if (idx > 0) ClockUi.dp(this, 6) else 0),
+                )
+            }
+            dayRow.removeAllViews()
+            dayDefs.forEachIndexed { idx, (bit, res) ->
+                val active = (repeatDays and bit) != 0
+                val pill = TextView(this).apply {
+                    text = getString(res)
+                    textSize = 13f
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                    setTypeface(ClockUi.font(this@MainActivity), Typeface.BOLD)
                     setTextColor(if (active) p.accentOn else p.ink)
                     background = ClockUi.oval(
                         if (active) p.accent else p.surfaceAlt,
                         ClockUi.dp(this@MainActivity, 1),
                         if (active) p.accent else p.ring,
                     )
+                    setOnClickListener {
+                        repeatDays = repeatDays xor bit
+                        rebuildRepeatControls()
+                    }
                 }
-                style((repeatDays and bit) != 0)
-                setOnClickListener {
-                    repeatDays = repeatDays xor bit
-                    style((repeatDays and bit) != 0)
-                }
+                dayRow.addView(pill, LinearLayout.LayoutParams(ClockUi.dp(this, 38), ClockUi.dp(this, 38)).apply {
+                    marginStart = if (idx > 0) ClockUi.dp(this@MainActivity, 6) else 0
+                })
             }
-            dayRow.addView(pill, LinearLayout.LayoutParams(ClockUi.dp(this, 38), ClockUi.dp(this, 38)).apply {
-                marginStart = if (idx > 0) ClockUi.dp(this@MainActivity, 6) else 0
-            })
+            ClockUi.applyFont(repeatPresetsRow)
+            ClockUi.applyFont(dayRow)
         }
+        repeatPresetsScroll.addView(repeatPresetsRow)
+        rebuildRepeatControls()
+        content.addView(repeatPresetsScroll, ClockUi.lp(bottom = ClockUi.dp(this, 8)))
         content.addView(dayRow, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
 
         // Snooze pills (5 / 10 / 15m)
@@ -727,7 +1060,82 @@ class MainActivity : Activity() {
         val vibRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
         vibRow.addView(ClockUi.label(this, getString(R.string.alarm_vibrate), p, 14.5f, bold = true), ClockUi.lp(0, WRAP_CONTENT, 1f))
         vibRow.addView(ClockUi.SahlToggle(this, p, vibrate) { vibrate = it })
-        content.addView(vibRow, ClockUi.lp(bottom = ClockUi.dp(this, 8)))
+        content.addView(vibRow, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+
+        // Custom ringtone picker row
+        fun ringtoneTitle(uriStr: String): String {
+            if (uriStr.isBlank()) return getString(R.string.ringtone_default)
+            return runCatching { RingtoneManager.getRingtone(this, Uri.parse(uriStr))?.getTitle(this) }.getOrNull()
+                ?.takeIf { it.isNotBlank() } ?: getString(R.string.ringtone_default)
+        }
+        val ringHost = FrameLayout(this)
+        fun rebuildRingRow() {
+            ringHost.removeAllViews()
+            ringHost.addView(ClockUi.sheetRow(this, p, getString(R.string.ringtone_title), R.drawable.ic_bell, ringtoneTitle(ringtoneUri)) {
+                pendingRingtoneCallback = { picked ->
+                    ringtoneUri = picked
+                    rebuildRingRow()
+                }
+                val exUri = if (ringtoneUri.isNotBlank()) runCatching { Uri.parse(ringtoneUri) }.getOrNull() else null
+                val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, getString(R.string.ringtone_pick_title))
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                    putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, exUri)
+                }
+                @Suppress("DEPRECATION")
+                runCatching { startActivityForResult(intent, RC_ALARM_RINGTONE) }
+            })
+            ClockUi.applyFont(ringHost)
+        }
+        rebuildRingRow()
+        content.addView(ringHost, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+
+        // Smart Dismiss Challenge selector
+        content.addView(ClockUi.label(this, getString(R.string.challenge_title), p, 12.5f, bold = true, color = p.emerald),
+            ClockUi.lp(bottom = ClockUi.dp(this, 6)))
+        val chRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val chExtra = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        fun rebuildChallenge() {
+            chRow.removeAllViews()
+            listOf(
+                AlarmItem.CHALLENGE_NONE to R.string.challenge_none,
+                AlarmItem.CHALLENGE_MATH to R.string.challenge_math,
+                AlarmItem.CHALLENGE_SHAKE to R.string.challenge_shake,
+            ).forEachIndexed { idx, (type, res) ->
+                chRow.addView(ClockUi.chip(this, getString(res), p, selected = challengeType == type) {
+                    challengeType = type
+                    rebuildChallenge()
+                }, ClockUi.lp(0, WRAP_CONTENT, 1f, start = if (idx > 0) ClockUi.dp(this, 6) else 0))
+            }
+            chExtra.removeAllViews()
+            if (challengeType == AlarmItem.CHALLENGE_MATH) {
+                val lvlRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                lvlRow.addView(ClockUi.chip(this, getString(R.string.challenge_level_easy), p, selected = challengeLevel == AlarmItem.LEVEL_EASY) {
+                    challengeLevel = AlarmItem.LEVEL_EASY; rebuildChallenge()
+                }, ClockUi.lp(0, WRAP_CONTENT, 1f))
+                lvlRow.addView(ClockUi.chip(this, getString(R.string.challenge_level_medium), p, selected = challengeLevel == AlarmItem.LEVEL_MEDIUM) {
+                    challengeLevel = AlarmItem.LEVEL_MEDIUM; rebuildChallenge()
+                }, ClockUi.lp(0, WRAP_CONTENT, 1f, start = ClockUi.dp(this, 8)))
+                chExtra.addView(lvlRow, ClockUi.lp(top = ClockUi.dp(this, 8)))
+            } else if (challengeType == AlarmItem.CHALLENGE_SHAKE) {
+                val sHeader = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
+                sHeader.addView(ClockUi.label(this, getString(R.string.challenge_shake_count_label), p, 13f), ClockUi.lp(0, WRAP_CONTENT, 1f))
+                val sVal = ClockUi.label(this, NumeralFormatter.formatDigits(shakeTarget.toString(), arabic), p, 13f, bold = true, color = p.gold)
+                sHeader.addView(sVal)
+                chExtra.addView(sHeader, ClockUi.lp(top = ClockUi.dp(this, 8)))
+                chExtra.addView(ClockUi.SahlSlider(this, p, DismissChallenge.SHAKE_MIN, DismissChallenge.SHAKE_MAX, shakeTarget) { v ->
+                    shakeTarget = v
+                    sVal.text = NumeralFormatter.formatDigits(v.toString(), arabic)
+                }, ClockUi.lp(top = ClockUi.dp(this, 4)))
+            }
+            ClockUi.applyFont(chRow)
+            ClockUi.applyFont(chExtra)
+        }
+        rebuildChallenge()
+        content.addView(chRow)
+        content.addView(chExtra, ClockUi.lp(bottom = ClockUi.dp(this, 8)))
 
         val actions = buildList {
             if (existing != null) {
@@ -746,6 +1154,7 @@ class MainActivity : Activity() {
                 add(ClockUi.Action(getString(R.string.cancel)))
             }
             add(ClockUi.Action(getString(R.string.save), primary = true) {
+                val finalAnchor = if (usePrayer) PrayerAnchor.format(selectedPrayer, prayerOffset) else ""
                 val item = AlarmItem(
                     id = existing?.id ?: System.currentTimeMillis(),
                     hour = hour,
@@ -756,14 +1165,24 @@ class MainActivity : Activity() {
                     vibrate = vibrate,
                     fadeInSeconds = fadeSec,
                     snoozeMinutes = snoozeMin,
-                    prayerAnchor = prayerAnchor,
+                    prayerAnchor = finalAnchor,
                     snoozedUntilMs = 0L,
+                    challengeType = challengeType,
+                    challengeLevel = challengeLevel,
+                    shakeTarget = DismissChallenge.clampShakeTarget(shakeTarget),
+                    ringtoneUri = ringtoneUri,
                 )
                 val list = ClockPrefs.loadAlarms(this@MainActivity).toMutableList()
                 val idx = list.indexOfFirst { it.id == item.id }
                 if (idx >= 0) list[idx] = item else list.add(item)
                 ClockPrefs.saveAlarms(this@MainActivity, list)
-                val trigger = AlarmScheduler.scheduleAlarm(this@MainActivity, item, fajrInfo.todayMs, fajrInfo.tomorrowMs)
+                val trigger = AlarmScheduler.scheduleAlarm(
+                    this@MainActivity, item,
+                    fajrTodayMs = fajrInfo.todayMs,
+                    fajrTomorrowMs = fajrInfo.tomorrowMs,
+                    prayerTodayMap = fajrInfo.todayByPrayer,
+                    prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
+                )
                 ClockWidgetProvider.updateAll(this@MainActivity)
                 if (trigger != null) {
                     Toast.makeText(
@@ -978,6 +1397,43 @@ class MainActivity : Activity() {
             setPadding(ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 6),
                 ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 16))
         }
+
+        // Saved Favorite Timers Strip (1-tap start, long-press to delete, + Save new)
+        val favs = ClockPrefs.loadFavoriteTimers(this)
+        col.addView(ClockUi.label(this, getString(R.string.timer_favorites), p, 12.5f, bold = true, color = p.gold),
+            ClockUi.lp(bottom = ClockUi.dp(this, 8)))
+        val favScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+        val favRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        favs.forEachIndexed { idx, fav ->
+            val mins = (fav.durationMs / 60_000L).toInt().coerceAtLeast(1)
+            val label = "${fav.name} · ${getString(R.string.timer_preset_fmt, NumeralFormatter.formatDigits(mins.toString(), arabic))}"
+            val chipView = ClockUi.chip(this, label, p, selected = true, iconRes = R.drawable.ic_play) {
+                addTimer(label = fav.name, durationMs = fav.durationMs)
+            }
+            chipView.setOnLongClickListener {
+                ClockUi.confirm(
+                    this,
+                    getString(R.string.timer_fav_delete_title),
+                    getString(R.string.timer_fav_delete_msg, fav.name),
+                    getString(R.string.delete),
+                    danger = true,
+                ) {
+                    val updated = FavoriteTimers.remove(ClockPrefs.loadFavoriteTimers(this), fav.id)
+                    ClockPrefs.saveFavoriteTimers(this, updated)
+                    renderTab()
+                }
+                true
+            }
+            favRow.addView(chipView, ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = if (idx > 0) ClockUi.dp(this, 8) else 0))
+        }
+        favRow.addView(
+            ClockUi.chip(this, getString(R.string.timer_fav_add), p, selected = false, iconRes = R.drawable.ic_add) {
+                openAddFavoriteTimerSheet()
+            },
+            ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = if (favs.isNotEmpty()) ClockUi.dp(this, 8) else 0),
+        )
+        favScroll.addView(favRow)
+        col.addView(favScroll, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
 
         // Quick Presets Strip (1m, 5m, 10m, 15m, 30m)
         col.addView(ClockUi.label(this, getString(R.string.timer_presets), p, 12.5f, bold = true, color = p.emerald),
@@ -1316,11 +1772,61 @@ class MainActivity : Activity() {
         swRing?.fraction = if (elapsed == 0L) 1f else ((elapsed % 60_000L) / 60_000f)
     }
 
+    private fun openAddFavoriteTimerSheet() {
+        val p = ClockUi.palette(this)
+        val arabic = ClockPrefs.useArabicNumerals(this)
+        var mins = 5
+
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val nameField = ClockUi.field(this, getString(R.string.timer_fav_name_hint), p)
+        content.addView(nameField, ClockUi.lp(bottom = ClockUi.dp(this, 14)))
+
+        val pickerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        pickerRow.addView(ClockUi.stepperColumn(this, getString(R.string.alarm_minute), p,
+            { NumeralFormatter.formatDigits(mins.toString(), arabic) },
+            { mins = (mins + 1).coerceAtMost(180) }, { mins = (mins - 1).coerceAtLeast(1) }))
+        content.addView(pickerRow)
+
+        ClockUi.bottomSheet(this, getString(R.string.timer_fav_add), content, actions = listOf(
+            ClockUi.Action(getString(R.string.cancel)),
+            ClockUi.Action(getString(R.string.save), primary = true) {
+                val clean = nameField.text.toString().trim()
+                if (clean.isEmpty()) {
+                    Toast.makeText(this, getString(R.string.timer_fav_name_required), Toast.LENGTH_SHORT).show()
+                } else {
+                    val updated = FavoriteTimers.add(
+                        ClockPrefs.loadFavoriteTimers(this),
+                        clean,
+                        mins * 60_000L,
+                        System.currentTimeMillis(),
+                    )
+                    ClockPrefs.saveFavoriteTimers(this, updated)
+                    renderTab()
+                }
+            },
+        ))
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == RC_ALARM_RINGTONE && resultCode == RESULT_OK) {
+            val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
+            } else {
+                data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            }
+            pendingRingtoneCallback?.invoke(uri?.toString().orEmpty())
+            pendingRingtoneCallback = null
+        }
+    }
+
     companion object {
         const val EXTRA_TAB = "tab"
         const val TAB_ALARMS = 0
         const val TAB_WORLD = 1
         const val TAB_TIMER = 2
         const val TAB_STOPWATCH = 3
+        private const val RC_ALARM_RINGTONE = 702
     }
 }

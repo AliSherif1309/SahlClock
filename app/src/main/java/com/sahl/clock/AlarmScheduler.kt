@@ -15,12 +15,14 @@ object AlarmScheduler {
     const val ACTION_DISMISS_ALARM = "com.sahl.clock.ACTION_DISMISS_ALARM"
     const val ACTION_SNOOZE_ALARM = "com.sahl.clock.ACTION_SNOOZE_ALARM"
     const val ACTION_FIRE_TIMER = "com.sahl.clock.ACTION_FIRE_TIMER"
+    const val ACTION_BEDTIME_REMINDER = "com.sahl.clock.ACTION_BEDTIME_REMINDER"
 
     const val EXTRA_ALARM_ID = "alarm_id"
     const val EXTRA_SNOOZE_MIN = "snooze_min"
     const val EXTRA_TIMER_ID = "timer_id"
 
     private const val RC_TIMER_BASE = 20_000
+    private const val RC_BEDTIME = 30_001
 
     fun alarmRequestCode(alarmId: Long): Int = ((alarmId and 0x3FFF) + 1000).toInt()
     fun timerRequestCode(timerId: Long): Int = RC_TIMER_BASE + (timerId and 0x3FFF).toInt()
@@ -55,6 +57,8 @@ object AlarmScheduler {
         alarm: AlarmItem,
         fajrTodayMs: Long = ClockPrefs.cachedFajrToday(ctx),
         fajrTomorrowMs: Long = ClockPrefs.cachedFajrTomorrow(ctx),
+        prayerTodayMap: Map<String, Long> = ClockPrefs.cachedPrayersToday(ctx),
+        prayerTomorrowMap: Map<String, Long> = ClockPrefs.cachedPrayersTomorrow(ctx),
     ): Long? {
         val am = ctx.getSystemService(AlarmManager::class.java) ?: return null
         val trigger = AlarmMath.nextTriggerMillis(
@@ -63,6 +67,8 @@ object AlarmScheduler {
             zone = ZoneId.systemDefault(),
             fajrTodayMs = fajrTodayMs,
             fajrTomorrowMs = fajrTomorrowMs,
+            prayerTodayMap = prayerTodayMap,
+            prayerTomorrowMap = prayerTomorrowMap,
         )
         val pi = alarmPendingIntent(ctx, alarm.id)
         if (trigger == null) {
@@ -80,21 +86,60 @@ object AlarmScheduler {
     }
 
     fun rescheduleAllAlarms(ctx: Context, refreshFajr: Boolean = false) {
-        val fajr = if (refreshFajr) {
+        val info = if (refreshFajr) {
             AdhanUnionClient.queryFajr(ctx)
         } else {
-            AdhanUnionClient.FajrInfo(
-                todayMs = ClockPrefs.cachedFajrToday(ctx),
-                tomorrowMs = ClockPrefs.cachedFajrTomorrow(ctx),
-                fromUnion = ClockPrefs.cachedFajrFromUnion(ctx),
-            )
+            ClockPrefs.cachedPrayerInfo(ctx)
         }
         val alarms = ClockPrefs.loadAlarms(ctx)
         alarms.forEach { alarm ->
-            if (alarm.enabled) scheduleAlarm(ctx, alarm, fajr.todayMs, fajr.tomorrowMs)
-            else cancelAlarm(ctx, alarm.id)
+            if (alarm.enabled) {
+                scheduleAlarm(
+                    ctx, alarm,
+                    fajrTodayMs = info.todayMs,
+                    fajrTomorrowMs = info.tomorrowMs,
+                    prayerTodayMap = info.todayByPrayer,
+                    prayerTomorrowMap = info.tomorrowByPrayer,
+                )
+            } else {
+                cancelAlarm(ctx, alarm.id)
+            }
         }
+        scheduleBedtimeReminder(ctx)
         ClockWidgetProvider.updateAll(ctx)
+    }
+
+    // ------------------------------------------------------------------ Bedtime reminder
+
+    private fun bedtimePendingIntent(ctx: Context): PendingIntent {
+        val intent = Intent(ctx, AlarmReceiver::class.java).apply {
+            action = ACTION_BEDTIME_REMINDER
+        }
+        return PendingIntent.getBroadcast(
+            ctx,
+            RC_BEDTIME,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    fun scheduleBedtimeReminder(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val pi = bedtimePendingIntent(ctx)
+        val cfg = ClockPrefs.loadBedtime(ctx)
+        val trigger = BedtimeMath.nextReminderEpochMillis(cfg, System.currentTimeMillis(), ZoneId.systemDefault())
+        if (trigger == null) {
+            am.cancel(pi)
+            return
+        }
+        runCatching {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, trigger, pi)
+        }
+    }
+
+    fun cancelBedtimeReminder(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        am.cancel(bedtimePendingIntent(ctx))
     }
 
     // ------------------------------------------------------------------ Timer exact completion

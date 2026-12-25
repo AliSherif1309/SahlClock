@@ -179,4 +179,73 @@
     <string name="update_auto">التحقق التلقائي من التحديثات</string>
     <string name="about_title">عن ساعة سهل</string>
     <string name="about_desc">جزء من عائلة تطبيقات سهل. ساعة هادئة بلا إعلانات وتعمل دون إنترنت مع المنبّهات والتوقيت العالمي والمؤقت وساعة الإيقاف.</string>
+
+    <!-- All-Prayer Smart Alarms -->
+    <string name="alarm_mode_clock">وقت محدد</string>
+    <string name="alarm_mode_prayer">مرتبط بصلاة</string>
+    <string name="prayer_name_fajr">الفجر</string>
+    <string name="prayer_name_sunrise">الشروق</string>
+    <string name="prayer_name_dhuhr">الظهر</string>
+    <string name="prayer_name_asr">العصر</string>
+    <string name="prayer_name_maghrib">المغرب</string>
+    <string name="prayer_name_isha">العشاء</string>
+    <string name="prayer_at_time">عند الوقت</string>
+    <string name="prayer_offset_min">%1$s د</string>
+
+    <!-- Smart Dismiss Challenges -->
+    <string name="challenge_title">تحدي إيقاف المنبّه</string>
+    <string name="challenge_none">بدون</string>
+    <string name="challenge_math">حساب</string>
+    <string name="challenge_shake">هزّ الهاتف</string>
+    <string name="challenge_level_easy">سهل</string>
+    <string name="challenge_level_medium">متوسط</string>
+    <string name="challenge_shake_count_label">عدد الهزّات المطلوبة</string>
+    <string name="challenge_badge_math">حساب</string>
+    <string name="challenge_badge_shake">هزّ</string>
+    <string name="challenge_math_solve">حلّ المسألة لإيقاف المنبّه</string>
+    <string name="challenge_wrong_answer">حاول مرة أخرى</string>
+    <string name="challenge_shake_prompt">هزّ الهاتف لإيقاف المنبّه</string>
+    <string name="challenge_shake_tap_fallback">اضغط للعدّ</string>
+
+    <!-- OLED Nightstand Mode -->
+    <string name="nightstand_open">وضع الكومودينو</string>
+    <string name="nightstand_exit">خروج</string>
+    <string name="nightstand_color_emerald">زمردي</string>
+    <string name="nightstand_color_gold">ذهبي</string>
+    <string name="nightstand_dim_ultra">خافت جداً</string>
+    <string name="nightstand_dim_soft">خافت</string>
+    <string name="nightstand_dim_normal">عادي</string>
+    <string name="nightstand_charging">يشحن %1$s</string>
+
+    <!-- Bedtime & Wind-Down -->
+    <string name="bedtime_title">وضع النوم والتهيئة</string>
+    <string name="bedtime_sleep_at">وقت النوم</string>
+    <string name="bedtime_wake_at">وقت الاستيقاظ</string>
+    <string name="bedtime_duration_short">%1$s س %2$s د</string>
+    <string name="bedtime_quality_optimal">نوم متوازن (٦.٥–٩ س)</string>
+    <string name="bedtime_quality_short">ساعات قليلة — يُنصح بالنوم مبكراً</string>
+    <string name="bedtime_quality_extended">راحة مطوّلة</string>
+    <string name="bedtime_reminder_label">تذكير قبل النوم بـ</string>
+    <string name="bedtime_enable_reminder">تذكير هادئ قبل النوم</string>
+    <string name="bedtime_sync_wake_alarm">مزامنة منبّه الاستيقاظ اليومي</string>
+    <string name="bedtime_wake_alarm_label">الاستيقاظ</string>
+    <string name="bedtime_channel_name">تذكيرات النوم</string>
+    <string name="bedtime_channel_desc">تذكير لطيف للتهيئة قبل موعد النوم</string>
+    <string name="bedtime_notif_title">حان وقت الهدوء والنوم</string>
+    <string name="bedtime_notif_body">مدة النوم المخططة الليلة: %1$s س و %2$s د.</string>
+
+    <!-- Ringtones, Snooze Gestures & Favorite Timers -->
+    <string name="ringtone_title">نغمة المنبّه</string>
+    <string name="default_ringtone_title">نغمة المنبّه الافتراضية</string>
+    <string name="ringtone_default">افتراضي النظام</string>
+    <string name="ringtone_pick_title">اختر نغمة المنبّه</string>
+    <string name="flip_snooze_title">اقلب الهاتف للغفوة</string>
+    <string name="volume_snooze_title">خفض الصوت للغفوة</string>
+    <string name="snooze_gesture_hint">اقلب الهاتف أو اضغط خفض الصوت للغفوة</string>
+    <string name="timer_favorites">المؤقتات المفضّلة</string>
+    <string name="timer_fav_add">حفظ مفضّل</string>
+    <string name="timer_fav_name_hint">اسم المؤقت (مثل: شاي، قهوة، تركيز)</string>
+    <string name="timer_fav_name_required">أدخل اسماً للمؤقت المفضّل.</string>
+    <string name="timer_fav_delete_title">حذف المؤقت المفضّل؟</string>
+    <string name="timer_fav_delete_msg">هل تريد إزالة "%1$s" من المؤقتات المفضّلة؟</string>
 </resources>

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.media.RingtoneManager
+import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -93,9 +94,12 @@ class AlarmRingingService : Service() {
         val notif = buildRingingNotification(alarm)
         startForeground(SahlNotif.ID_ALARM_RINGING, notif)
 
-        // Start alarm sound with gentle fade-in volume.
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        // Start alarm sound with gentle fade-in volume (supports custom per-alarm or default ringtone).
+        val customUriStr = alarm.ringtoneUri.ifBlank { ClockPrefs.defaultRingtone(this) }
+        val customUri = if (customUriStr.isNotBlank()) runCatching { Uri.parse(customUriStr) }.getOrNull() else null
+        val fallbackUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val uri = customUri ?: fallbackUri
         runCatching {
             player = MediaPlayer().apply {
                 setAudioAttributes(
@@ -104,7 +108,15 @@ class AlarmRingingService : Service() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
-                setDataSource(this@AlarmRingingService, uri)
+                try {
+                    setDataSource(this@AlarmRingingService, uri)
+                } catch (_: Throwable) {
+                    if (fallbackUri != null && uri != fallbackUri) {
+                        setDataSource(this@AlarmRingingService, fallbackUri)
+                    } else {
+                        throw IllegalStateException("No alarm sound URI available")
+                    }
+                }
                 isLooping = true
                 val startVol = if (alarm.fadeInSeconds > 0) 0.1f else 1.0f
                 setVolume(startVol, startVol)
@@ -153,6 +165,8 @@ class AlarmRingingService : Service() {
             alarm,
             fajrTodayMs = ClockPrefs.cachedFajrToday(this),
             fajrTomorrowMs = ClockPrefs.cachedFajrTomorrow(this),
+            prayerTodayMap = ClockPrefs.cachedPrayersToday(this),
+            prayerTomorrowMap = ClockPrefs.cachedPrayersTomorrow(this),
         )
         val (timeText, amPm) = NumeralFormatter.formatClock(
             h, m, ClockPrefs.is24h(this), arabic,

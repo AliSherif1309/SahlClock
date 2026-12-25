@@ -8,11 +8,20 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 
 /**
- * Pure-JVM alarm calculation helpers for normal, repeating, snoozed, and Fajr-linked alarms.
+ * Pure-JVM alarm calculation helpers for normal, repeating, snoozed, and all-prayer-linked alarms.
  */
 object AlarmMath {
     const val DEFAULT_FAJR_HOUR = 5
     const val DEFAULT_FAJR_MINUTE = 0
+
+    private val DEFAULT_PRAYER_TIMES = mapOf(
+        PrayerAnchor.FAJR to (5 to 0),
+        PrayerAnchor.SUNRISE to (6 to 20),
+        PrayerAnchor.DHUHR to (12 to 15),
+        PrayerAnchor.ASR to (15 to 35),
+        PrayerAnchor.MAGHRIB to (18 to 10),
+        PrayerAnchor.ISHA to (19 to 35),
+    )
 
     fun dayBit(dayOfWeek: DayOfWeek): Int = when (dayOfWeek) {
         DayOfWeek.MONDAY -> AlarmItem.MON
@@ -28,8 +37,8 @@ object AlarmMath {
      * Computes the next exact epoch millisecond when [alarm] should trigger, or null if disabled.
      * Supports:
      * - active snooze override (`snoozedUntilMs > nowMs`)
-     * - Fajr-linked alarms (`FAJR:-30`, `FAJR:-15`, `FAJR:0`) with optional SahlAdhan live times
-     *   and graceful standalone fallback (05:00 local time)
+     * - all-prayer-linked alarms (`FAJR:-30`, `SUNRISE:0`, `DHUHR:-10`, `MAGHRIB:+15`, etc.)
+     *   with optional SahlAdhan live times and graceful standalone fallback
      * - one-shot and weekday-repeating alarms
      */
     fun nextTriggerMillis(
@@ -38,6 +47,8 @@ object AlarmMath {
         zone: ZoneId = ZoneId.systemDefault(),
         fajrTodayMs: Long = 0L,
         fajrTomorrowMs: Long = 0L,
+        prayerTodayMap: Map<String, Long> = emptyMap(),
+        prayerTomorrowMap: Map<String, Long> = emptyMap(),
     ): Long? {
         if (!alarm.enabled) return null
 
@@ -45,8 +56,22 @@ object AlarmMath {
             return alarm.snoozedUntilMs
         }
 
-        if (alarm.isPrayerLinked) {
-            return nextFajrTriggerMillis(alarm, nowMs, zone, fajrTodayMs, fajrTomorrowMs)
+        val parsed = PrayerAnchor.parse(alarm.prayerAnchor)
+        if (parsed != null) {
+            val (prayer, offsetMin) = parsed
+            val tToday = prayerTodayMap[prayer]?.takeIf { it > 0L }
+                ?: if (prayer == PrayerAnchor.FAJR) fajrTodayMs else 0L
+            val tTomorrow = prayerTomorrowMap[prayer]?.takeIf { it > 0L }
+                ?: if (prayer == PrayerAnchor.FAJR) fajrTomorrowMs else 0L
+            return nextPrayerTriggerMillis(
+                prayer = prayer,
+                offsetMinutes = offsetMin,
+                repeatDays = alarm.repeatDays,
+                nowMs = nowMs,
+                zone = zone,
+                prayerTodayMs = tToday,
+                prayerTomorrowMs = tTomorrow,
+            )
         }
 
         val now = Instant.ofEpochMilli(nowMs).atZone(zone)
@@ -74,33 +99,34 @@ object AlarmMath {
         return null
     }
 
-    private fun nextFajrTriggerMillis(
-        alarm: AlarmItem,
+    private fun nextPrayerTriggerMillis(
+        prayer: String,
+        offsetMinutes: Int,
+        repeatDays: Int,
         nowMs: Long,
         zone: ZoneId,
-        fajrTodayMs: Long,
-        fajrTomorrowMs: Long,
+        prayerTodayMs: Long,
+        prayerTomorrowMs: Long,
     ): Long {
-        val offsetMs = alarm.prayerOffsetMinutes().coerceIn(-120, 120) * 60_000L
+        val offsetMs = offsetMinutes.coerceIn(PrayerAnchor.MIN_OFFSET, PrayerAnchor.MAX_OFFSET) * 60_000L
         val nowDate = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
 
-        val todayBase = if (fajrTodayMs > 0L) fajrTodayMs else defaultFajrEpoch(nowDate, zone)
-        val tomorrowBase = if (fajrTomorrowMs > 0L) fajrTomorrowMs else defaultFajrEpoch(nowDate.plusDays(1), zone)
+        val todayBase = if (prayerTodayMs > 0L) prayerTodayMs else defaultPrayerEpoch(prayer, nowDate, zone)
+        val tomorrowBase = if (prayerTomorrowMs > 0L) prayerTomorrowMs else defaultPrayerEpoch(prayer, nowDate.plusDays(1), zone)
 
-        val repeat = alarm.repeatDays
         val candidates = mutableListOf<Long>()
         val todayTarget = todayBase + offsetMs
-        if (todayTarget > nowMs && (repeat == 0 || (repeat and dayBit(nowDate.dayOfWeek)) != 0)) {
+        if (todayTarget > nowMs && (repeatDays == 0 || (repeatDays and dayBit(nowDate.dayOfWeek)) != 0)) {
             candidates += todayTarget
         }
-        if (repeat == 0) {
+        if (repeatDays == 0) {
             val tomorrowTarget = tomorrowBase + offsetMs
             if (tomorrowTarget > nowMs) candidates += tomorrowTarget
         } else {
             val timeOfTomorrow = Instant.ofEpochMilli(tomorrowBase).atZone(zone).toLocalTime()
             for (offsetDays in 1..7) {
                 val d = nowDate.plusDays(offsetDays.toLong())
-                if ((repeat and dayBit(d.dayOfWeek)) == 0) continue
+                if ((repeatDays and dayBit(d.dayOfWeek)) == 0) continue
                 val base = if (offsetDays == 1) tomorrowBase else ZonedDateTime.of(d, timeOfTomorrow, zone).toInstant().toEpochMilli()
                 val target = base + offsetMs
                 if (target > nowMs) {
@@ -112,27 +138,46 @@ object AlarmMath {
         return candidates.minOrNull() ?: (tomorrowBase + offsetMs)
     }
 
+    fun defaultPrayerEpoch(prayer: String, date: LocalDate, zone: ZoneId): Long {
+        val (h, m) = DEFAULT_PRAYER_TIMES[prayer.uppercase()] ?: (DEFAULT_FAJR_HOUR to DEFAULT_FAJR_MINUTE)
+        return ZonedDateTime.of(date, LocalTime.of(h, m), zone).toInstant().toEpochMilli()
+    }
+
     fun defaultFajrEpoch(date: LocalDate, zone: ZoneId): Long =
-        ZonedDateTime.of(date, LocalTime.of(DEFAULT_FAJR_HOUR, DEFAULT_FAJR_MINUTE), zone)
-            .toInstant()
-            .toEpochMilli()
+        defaultPrayerEpoch(PrayerAnchor.FAJR, date, zone)
 
     /** Computes snooze trigger timestamp from [nowMs] and [snoozeMinutes] (clamped to 1..60m). */
     fun snoozeTriggerMillis(nowMs: Long, snoozeMinutes: Int): Long =
         nowMs + snoozeMinutes.coerceIn(1, 60) * 60_000L
 
-    /** Returns the resolved local hour/minute for display (uses live Fajr if prayer-linked). */
+    /** Returns the resolved local hour/minute for display (uses live prayer times if linked). */
     fun displayHourMinute(
         alarm: AlarmItem,
         zone: ZoneId = ZoneId.systemDefault(),
         fajrTodayMs: Long = 0L,
         fajrTomorrowMs: Long = 0L,
         nowMs: Long = System.currentTimeMillis(),
+        prayerTodayMap: Map<String, Long> = emptyMap(),
+        prayerTomorrowMap: Map<String, Long> = emptyMap(),
     ): Pair<Int, Int> {
         if (!alarm.isPrayerLinked) return alarm.hour to alarm.minute
-        val trigger = nextFajrTriggerMillis(alarm.copy(enabled = true, snoozedUntilMs = 0L), nowMs, zone, fajrTodayMs, fajrTomorrowMs)
+        val trigger = nextTriggerMillis(
+            alarm = alarm.copy(enabled = true, snoozedUntilMs = 0L),
+            nowMs = nowMs,
+            zone = zone,
+            fajrTodayMs = fajrTodayMs,
+            fajrTomorrowMs = fajrTomorrowMs,
+            prayerTodayMap = prayerTodayMap,
+            prayerTomorrowMap = prayerTomorrowMap,
+        ) ?: return alarm.hour to alarm.minute
         val zdt = Instant.ofEpochMilli(trigger).atZone(zone)
         return zdt.hour to zdt.minute
+    }
+
+    /** Formats signed offset minutes like "-30", "+15", "0". */
+    fun formatOffsetSigned(offsetMinutes: Int): String = when {
+        offsetMinutes > 0 -> "+$offsetMinutes"
+        else -> offsetMinutes.toString()
     }
 
     /** Returns a human-readable repeat summary in EN or AR. */
@@ -168,10 +213,20 @@ object AlarmMath {
         zone: ZoneId = ZoneId.systemDefault(),
         fajrTodayMs: Long = 0L,
         fajrTomorrowMs: Long = 0L,
+        prayerTodayMap: Map<String, Long> = emptyMap(),
+        prayerTomorrowMap: Map<String, Long> = emptyMap(),
     ): Pair<AlarmItem, Long>? {
         var best: Pair<AlarmItem, Long>? = null
         for (alarm in alarms) {
-            val trigger = nextTriggerMillis(alarm, nowMs, zone, fajrTodayMs, fajrTomorrowMs) ?: continue
+            val trigger = nextTriggerMillis(
+                alarm = alarm,
+                nowMs = nowMs,
+                zone = zone,
+                fajrTodayMs = fajrTodayMs,
+                fajrTomorrowMs = fajrTomorrowMs,
+                prayerTodayMap = prayerTodayMap,
+                prayerTomorrowMap = prayerTomorrowMap,
+            ) ?: continue
             if (best == null || trigger < best.second) {
                 best = alarm to trigger
             }

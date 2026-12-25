@@ -553,6 +553,78 @@ object ClockUi {
         }
     }
 
+    /** Sleek circular 24-hour sleep duration arc for Bedtime & Wind-Down card. */
+    class SleepArcView(ctx: Context, private val p: Palette) : View(ctx) {
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = p.ring
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val arcPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            color = p.emerald
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val bedDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.emerald }
+        private val wakeDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.gold }
+        private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = p.muted
+            alpha = 140
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val rect = RectF()
+
+        var config: BedtimeConfig = BedtimeConfig()
+            set(value) {
+                field = value
+                invalidate()
+            }
+
+        override fun onDraw(canvas: Canvas) {
+            val strokePx = dpF(context, 10f)
+            trackPaint.strokeWidth = strokePx
+            arcPaint.strokeWidth = strokePx
+            tickPaint.strokeWidth = dpF(context, 1.5f)
+
+            val pad = strokePx / 2f + dpF(context, 8f)
+            val size = min(width, height).toFloat()
+            val left = (width - size) / 2f + pad
+            val top = (height - size) / 2f + pad
+            val r = (size - pad * 2f) / 2f
+            val cx = width / 2f
+            val cy = height / 2f
+            rect.set(left, top, left + r * 2f, top + r * 2f)
+
+            canvas.drawArc(rect, 0f, 360f, false, trackPaint)
+
+            // 4 cardinal 24h ticks (00:00, 06:00, 12:00, 18:00)
+            for (i in 0 until 4) {
+                val rad = Math.toRadians((i * 90 - 90).toDouble())
+                val inner = r - dpF(context, 11f)
+                val outer = r - dpF(context, 7f)
+                canvas.drawLine(
+                    (cx + cos(rad) * inner).toFloat(),
+                    (cy + sin(rad) * inner).toFloat(),
+                    (cx + cos(rad) * outer).toFloat(),
+                    (cy + sin(rad) * outer).toFloat(),
+                    tickPaint,
+                )
+            }
+
+            val startAngle = BedtimeMath.clockAngle24h(config.bedHour, config.bedMinute)
+            val sweep = BedtimeMath.sweepAngle24h(config)
+            arcPaint.color = if (config.enabled) p.emerald else p.muted
+            canvas.drawArc(rect, startAngle, sweep, false, arcPaint)
+
+            // Bedtime & Wake dot endpoints
+            val bedRad = Math.toRadians(startAngle.toDouble())
+            val wakeRad = Math.toRadians((startAngle + sweep).toDouble())
+            val dotR = dpF(context, 5.5f)
+            canvas.drawCircle((cx + cos(bedRad) * r).toFloat(), (cy + sin(bedRad) * r).toFloat(), dotR, bedDotPaint)
+            canvas.drawCircle((cx + cos(wakeRad) * r).toFloat(), (cy + sin(wakeRad) * r).toFloat(), dotR, wakeDotPaint)
+        }
+    }
+
     /** Crisp classic Sahl analog clock face with live hands and restrained gold micro-accents. */
     class AnalogClockView(ctx: Context, private val p: Palette) : View(ctx) {
         private val dialFill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.surface }

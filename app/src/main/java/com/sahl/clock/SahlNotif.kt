@@ -19,11 +19,13 @@ object SahlNotif {
     const val CH_TIMERS_LIVE = "sahl_clock_timers_live"
     const val CH_TIMERS_ALERT = "sahl_clock_timers_alert"
     const val CH_STOPWATCH = "sahl_clock_stopwatch"
+    const val CH_BEDTIME = "sahl_clock_bedtime"
 
     const val ID_ALARM_RINGING = 1001
     const val ID_TIMER_LIVE = 2001
     const val ID_TIMER_ALERT = 2002
     const val ID_STOPWATCH_LIVE = 3001
+    const val ID_BEDTIME_REMINDER = 4001
 
     fun ensureChannels(ctx: Context) {
         val c = ClockPrefs.localize(ctx)
@@ -71,10 +73,21 @@ object SahlNotif {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
 
+        val bedtimeChannel = NotificationChannel(
+            CH_BEDTIME,
+            c.getString(R.string.bedtime_channel_name),
+            NotificationManager.IMPORTANCE_DEFAULT,
+        ).apply {
+            description = c.getString(R.string.bedtime_channel_desc)
+            enableVibration(true)
+            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+        }
+
         nm.createNotificationChannel(alarmChannel)
         nm.createNotificationChannel(timerLiveChannel)
         nm.createNotificationChannel(timerAlertChannel)
         nm.createNotificationChannel(swChannel)
+        nm.createNotificationChannel(bedtimeChannel)
     }
 
     fun applyAlertCard(

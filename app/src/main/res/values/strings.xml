@@ -179,4 +179,73 @@
     <string name="update_auto">Automatic update checks</string>
     <string name="about_title">About Sahl Clock</string>
     <string name="about_desc">Part of the Sahl Apps family. Calm, ad-free, offline-first clock, alarms, world time, timers, and stopwatch.</string>
+
+    <!-- All-Prayer Smart Alarms -->
+    <string name="alarm_mode_clock">Clock time</string>
+    <string name="alarm_mode_prayer">Prayer-linked</string>
+    <string name="prayer_name_fajr">Fajr</string>
+    <string name="prayer_name_sunrise">Sunrise</string>
+    <string name="prayer_name_dhuhr">Dhuhr</string>
+    <string name="prayer_name_asr">Asr</string>
+    <string name="prayer_name_maghrib">Maghrib</string>
+    <string name="prayer_name_isha">Isha</string>
+    <string name="prayer_at_time">At time</string>
+    <string name="prayer_offset_min">%1$sm</string>
+
+    <!-- Smart Dismiss Challenges -->
+    <string name="challenge_title">Dismiss challenge</string>
+    <string name="challenge_none">None</string>
+    <string name="challenge_math">Math</string>
+    <string name="challenge_shake">Shake</string>
+    <string name="challenge_level_easy">Easy</string>
+    <string name="challenge_level_medium">Medium</string>
+    <string name="challenge_shake_count_label">Required shakes</string>
+    <string name="challenge_badge_math">Math</string>
+    <string name="challenge_badge_shake">Shake</string>
+    <string name="challenge_math_solve">Solve to dismiss</string>
+    <string name="challenge_wrong_answer">Try again</string>
+    <string name="challenge_shake_prompt">Shake your phone to dismiss</string>
+    <string name="challenge_shake_tap_fallback">Tap to count</string>
+
+    <!-- OLED Nightstand Mode -->
+    <string name="nightstand_open">Nightstand</string>
+    <string name="nightstand_exit">Exit</string>
+    <string name="nightstand_color_emerald">Emerald</string>
+    <string name="nightstand_color_gold">Gold</string>
+    <string name="nightstand_dim_ultra">Ultra dim</string>
+    <string name="nightstand_dim_soft">Dim</string>
+    <string name="nightstand_dim_normal">Normal</string>
+    <string name="nightstand_charging">Charging %1$s</string>
+
+    <!-- Bedtime & Wind-Down -->
+    <string name="bedtime_title">Bedtime &amp; Wind-Down</string>
+    <string name="bedtime_sleep_at">Bedtime</string>
+    <string name="bedtime_wake_at">Wake time</string>
+    <string name="bedtime_duration_short">%1$sh %2$sm</string>
+    <string name="bedtime_quality_optimal">Optimal rest (6.5–9h)</string>
+    <string name="bedtime_quality_short">Short sleep — consider resting earlier</string>
+    <string name="bedtime_quality_extended">Extended rest</string>
+    <string name="bedtime_reminder_label">Remind before bedtime</string>
+    <string name="bedtime_enable_reminder">Calm bedtime reminder</string>
+    <string name="bedtime_sync_wake_alarm">Sync daily wake alarm</string>
+    <string name="bedtime_wake_alarm_label">Wake up</string>
+    <string name="bedtime_channel_name">Bedtime reminders</string>
+    <string name="bedtime_channel_desc">Gentle wind-down reminder before bedtime</string>
+    <string name="bedtime_notif_title">Time to wind down</string>
+    <string name="bedtime_notif_body">%1$sh %2$sm of sleep planned tonight.</string>
+
+    <!-- Ringtones, Snooze Gestures & Favorite Timers -->
+    <string name="ringtone_title">Alarm sound</string>
+    <string name="default_ringtone_title">Default alarm sound</string>
+    <string name="ringtone_default">System default</string>
+    <string name="ringtone_pick_title">Choose alarm sound</string>
+    <string name="flip_snooze_title">Flip phone to snooze</string>
+    <string name="volume_snooze_title">Volume-down to snooze</string>
+    <string name="snooze_gesture_hint">Flip face-down or press Volume Down to snooze</string>
+    <string name="timer_favorites">Favorite timers</string>
+    <string name="timer_fav_add">Save favorite</string>
+    <string name="timer_fav_name_hint">Timer name (e.g. Tea, Coffee, Focus)</string>
+    <string name="timer_fav_name_required">Enter a name for this favorite timer.</string>
+    <string name="timer_fav_delete_title">Delete favorite?</string>
+    <string name="timer_fav_delete_msg">Remove "%1$s" from favorite timers?</string>
 </resources>
