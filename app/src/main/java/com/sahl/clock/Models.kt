@@ -1,0 +1,158 @@
+package com.sahl.clock
+
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Pure domain models for Sahl Clock.
+ *
+ * Weekday bitmask convention (ISO order):
+ * bit 0 = Mon (1), bit 1 = Tue (2), bit 2 = Wed (4), bit 3 = Thu (8),
+ * bit 4 = Fri (16), bit 5 = Sat (32), bit 6 = Sun (64).
+ */
+data class AlarmItem(
+    val id: Long,
+    val hour: Int,
+    val minute: Int,
+    val repeatDays: Int = 0,
+    val label: String = "",
+    val enabled: Boolean = true,
+    val vibrate: Boolean = true,
+    val fadeInSeconds: Int = 30,
+    val snoozeMinutes: Int = 10,
+    /** Empty for normal clock alarm, or "FAJR:-30" / "FAJR:-15" / "FAJR:0" for prayer-linked alarms. */
+    val prayerAnchor: String = "",
+    /** Non-zero when actively snoozed to a specific epoch millisecond. */
+    val snoozedUntilMs: Long = 0L,
+) {
+    val isPrayerLinked: Boolean get() = prayerAnchor.isNotBlank()
+
+    fun prayerOffsetMinutes(): Int = prayerAnchor.substringAfter(':', "0").toIntOrNull() ?: 0
+
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("hour", hour)
+        put("minute", minute)
+        put("repeatDays", repeatDays)
+        put("label", label)
+        put("enabled", enabled)
+        put("vibrate", vibrate)
+        put("fadeInSeconds", fadeInSeconds)
+        put("snoozeMinutes", snoozeMinutes)
+        put("prayerAnchor", prayerAnchor)
+        put("snoozedUntilMs", snoozedUntilMs)
+    }
+
+    companion object {
+        const val MON = 1 shl 0
+        const val TUE = 1 shl 1
+        const val WED = 1 shl 2
+        const val THU = 1 shl 3
+        const val FRI = 1 shl 4
+        const val SAT = 1 shl 5
+        const val SUN = 1 shl 6
+        const val ALL_DAYS = MON or TUE or WED or THU or FRI or SAT or SUN
+        const val WEEKDAYS_MON_FRI = MON or TUE or WED or THU or FRI
+        const val WEEKDAYS_SUN_THU = SUN or MON or TUE or WED or THU
+
+        fun fromJson(o: JSONObject): AlarmItem = AlarmItem(
+            id = o.optLong("id", System.currentTimeMillis()),
+            hour = o.optInt("hour", 7).coerceIn(0, 23),
+            minute = o.optInt("minute", 0).coerceIn(0, 59),
+            repeatDays = o.optInt("repeatDays", 0) and ALL_DAYS,
+            label = o.optString("label", ""),
+            enabled = o.optBoolean("enabled", true),
+            vibrate = o.optBoolean("vibrate", true),
+            fadeInSeconds = o.optInt("fadeInSeconds", 30).coerceIn(0, 120),
+            snoozeMinutes = o.optInt("snoozeMinutes", 10).takeIf { it in listOf(5, 10, 15) } ?: 10,
+            prayerAnchor = o.optString("prayerAnchor", ""),
+            snoozedUntilMs = o.optLong("snoozedUntilMs", 0L),
+        )
+    }
+}
+
+data class TimerItem(
+    val id: Long,
+    val label: String,
+    val totalMs: Long,
+    val remainingMs: Long,
+    val endEpochMs: Long = 0L,
+    val running: Boolean = false,
+    val finished: Boolean = false,
+    val createdAtMs: Long = 0L,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("id", id)
+        put("label", label)
+        put("totalMs", totalMs)
+        put("remainingMs", remainingMs)
+        put("endEpochMs", endEpochMs)
+        put("running", running)
+        put("finished", finished)
+        put("createdAtMs", createdAtMs)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): TimerItem = TimerItem(
+            id = o.optLong("id", 0L),
+            label = o.optString("label", ""),
+            totalMs = o.optLong("totalMs", 60_000L).coerceAtLeast(1_000L),
+            remainingMs = o.optLong("remainingMs", 60_000L).coerceAtLeast(0L),
+            endEpochMs = o.optLong("endEpochMs", 0L),
+            running = o.optBoolean("running", false),
+            finished = o.optBoolean("finished", false),
+            createdAtMs = o.optLong("createdAtMs", 0L),
+        )
+    }
+}
+
+data class LapItem(
+    val index: Int,
+    val splitMs: Long,
+    val totalMs: Long,
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("index", index)
+        put("splitMs", splitMs)
+        put("totalMs", totalMs)
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): LapItem = LapItem(
+            index = o.optInt("index", 1),
+            splitMs = o.optLong("splitMs", 0L),
+            totalMs = o.optLong("totalMs", 0L),
+        )
+    }
+}
+
+data class StopwatchState(
+    val running: Boolean = false,
+    val accumulatedMs: Long = 0L,
+    val startEpochMs: Long = 0L,
+    val laps: List<LapItem> = emptyList(),
+) {
+    fun toJson(): JSONObject = JSONObject().apply {
+        put("running", running)
+        put("accumulatedMs", accumulatedMs)
+        put("startEpochMs", startEpochMs)
+        put("laps", JSONArray().apply { laps.forEach { put(it.toJson()) } })
+    }
+
+    companion object {
+        fun fromJson(o: JSONObject): StopwatchState {
+            val lapsArr = o.optJSONArray("laps") ?: JSONArray()
+            val laps = buildList {
+                for (i in 0 until lapsArr.length()) {
+                    lapsArr.optJSONObject(i)?.let { add(LapItem.fromJson(it)) }
+                }
+            }
+            return StopwatchState(
+                running = o.optBoolean("running", false),
+                accumulatedMs = o.optLong("accumulatedMs", 0L).coerceAtLeast(0L),
+                startEpochMs = o.optLong("startEpochMs", 0L),
+                laps = laps,
+            )
+        }
+    }
+}

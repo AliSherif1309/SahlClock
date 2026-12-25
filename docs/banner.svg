@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 240" width="900" height="240" role="img" aria-label="Sahl Clock banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#091E18"/>
+      <stop offset="55%" stop-color="#0E2A22"/>
+      <stop offset="100%" stop-color="#116B54"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#F7D36A"/>
+      <stop offset="50%" stop-color="#E5BC54"/>
+      <stop offset="100%" stop-color="#B88922"/>
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="896" height="236" rx="24" fill="url(#bg)" stroke="url(#gold)" stroke-width="2.5"/>
+  <g transform="translate(765,120)">
+    <rect x="-52" y="-52" width="104" height="104" rx="24" fill="none" stroke="url(#gold)" stroke-width="2.6" stroke-opacity="0.85"/>
+    <circle cx="0" cy="-52" r="3.4" fill="#F7D36A"/>
+    <circle cx="0" cy="0" r="30" fill="#18FFFFFF" stroke="#FFF8E7" stroke-width="2.8"/>
+    <line x1="0" y1="-24" x2="0" y2="-19" stroke="#FFF8E7" stroke-width="2" stroke-linecap="round"/>
+    <line x1="0" y1="19" x2="0" y2="24" stroke="#FFF8E7" stroke-width="2" stroke-linecap="round"/>
+    <line x1="-24" y1="0" x2="-19" y2="0" stroke="#FFF8E7" stroke-width="2" stroke-linecap="round"/>
+    <line x1="19" y1="0" x2="24" y2="0" stroke="#FFF8E7" stroke-width="2" stroke-linecap="round"/>
+    <line x1="0" y1="0" x2="-12" y2="-12" stroke="#E5BC54" stroke-width="3.6" stroke-linecap="round"/>
+    <line x1="0" y1="0" x2="16" y2="-17" stroke="#F7D36A" stroke-width="2.6" stroke-linecap="round"/>
+    <circle cx="0" cy="0" r="3.5" fill="#F7D36A"/>
+  </g>
+  <text x="64" y="106" fill="#FFF8E7" font-family="sans-serif" font-size="52" font-weight="700">Sahl Clock</text>
+  <text x="64" y="156" fill="#E5BC54" font-family="sans-serif" font-size="34" font-weight="700">ساعة سهل</text>
+  <text x="64" y="196" fill="#9FB8AE" font-family="sans-serif" font-size="18">Alarms · Prayer-Linked Fajr · World Clock · Timer · Stopwatch</text>
+</svg>

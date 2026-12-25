@@ -1,0 +1,182 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ساعة سهل</string>
+    <string name="union_short_label">الساعة</string>
+
+    <!-- Common -->
+    <string name="ok">حسناً</string>
+    <string name="cancel">إلغاء</string>
+    <string name="save">حفظ</string>
+    <string name="delete">حذف</string>
+    <string name="close">إغلاق</string>
+    <string name="back">رجوع</string>
+    <string name="add">إضافة</string>
+    <string name="none">بدون</string>
+    <string name="on">مفعّل</string>
+    <string name="off">متوقف</string>
+    <string name="am">ص</string>
+    <string name="pm">م</string>
+    <string name="search_hint">ابحث عن مدينة…</string>
+    <string name="same_time">نفس الوقت</string>
+    <string name="hours_ahead">+%1$s س</string>
+    <string name="hours_behind">-%1$s س</string>
+    <string name="day_label">نهار</string>
+    <string name="night_label">ليل</string>
+
+    <!-- Tabs -->
+    <string name="tab_alarms">المنبّهات</string>
+    <string name="tab_world">العالم</string>
+    <string name="tab_timer">المؤقت</string>
+    <string name="tab_stopwatch">الإيقاف</string>
+
+    <!-- Alarms -->
+    <string name="new_alarm">منبّه جديد</string>
+    <string name="edit_alarm">تعديل المنبّه</string>
+    <string name="alarm_label_hint">تسمية المنبّه (اختياري)</string>
+    <string name="alarm_default_label">منبّه</string>
+    <string name="alarm_repeat">التكرار</string>
+    <string name="alarm_once">مرة واحدة</string>
+    <string name="alarm_daily">يومياً</string>
+    <string name="alarm_weekdays">أيام العمل</string>
+    <string name="alarm_weekends">عطلة الأسبوع</string>
+    <string name="alarm_vibrate">اهتزاز</string>
+    <string name="alarm_fade_in">تدرّج هادئ للصوت</string>
+    <string name="alarm_fade_sec">%1$s ث</string>
+    <string name="alarm_snooze_duration">مدة الغفوة</string>
+    <string name="minutes_short">%1$s د</string>
+    <string name="minutes_label">%1$s دقيقة</string>
+    <string name="alarm_next_prefix">المنبّه القادم</string>
+    <string name="alarm_none_scheduled">لا توجد منبّهات مفعّلة</string>
+    <string name="alarm_in_hm">بعد %1$s س و %2$s د</string>
+    <string name="alarm_in_h">بعد %1$s س</string>
+    <string name="alarm_in_m">بعد %1$s د</string>
+    <string name="alarm_in_less_min">بعد أقل من دقيقة</string>
+    <string name="alarm_empty_title">نوم هانئ</string>
+    <string name="alarm_empty_sub">اضغط + لإضافة منبّه أو اختر أحد منبّهات الفجر الذكية أعلاه.</string>
+    <string name="alarm_saved_in">تم ضبط المنبّه %1$s</string>
+    <string name="alarm_deleted">تم حذف المنبّه</string>
+    <string name="alarm_delete_confirm_title">حذف المنبّه؟</string>
+    <string name="alarm_delete_confirm_msg">هل تريد إزالة هذا المنبّه نهائياً؟</string>
+    <string name="alarm_ringing">يرنّ المنبّه الآن</string>
+    <string name="alarm_dismiss">إيقاف</string>
+    <string name="alarm_snooze_btn">غفوة %1$s د</string>
+    <string name="alarm_snoozed_until">غفوة حتى %1$s</string>
+    <string name="alarm_snoozed_badge">غفوة</string>
+    <string name="alarm_channel_name">المنبّهات</string>
+    <string name="alarm_channel_desc">تنبيهات المنبّه بملء الشاشة مع تدرّج هادئ للصوت</string>
+    <string name="alarm_hour">الساعة</string>
+    <string name="alarm_minute">الدقيقة</string>
+    <string name="alarm_second">الثانية</string>
+    <string name="alarm_day_mon">ن</string>
+    <string name="alarm_day_tue">ث</string>
+    <string name="alarm_day_wed">ر</string>
+    <string name="alarm_day_thu">خ</string>
+    <string name="alarm_day_fri">ج</string>
+    <string name="alarm_day_sat">س</string>
+    <string name="alarm_day_sun">ح</string>
+
+    <!-- Prayer-linked alarms (SahlAdhan Union) -->
+    <string name="prayer_section_title">منبّهات الفجر الذكية</string>
+    <string name="prayer_connected">متصل مع سهل للأذان</string>
+    <string name="prayer_standalone">الوضع المستقل · الفجر الافتراضي ٠٥:٠٠</string>
+    <string name="prayer_fajr_m30">قبل الفجر (-٣٠ د)</string>
+    <string name="prayer_fajr_m15">قبل الفجر (-١٥ د)</string>
+    <string name="prayer_fajr_at">عند الفجر</string>
+    <string name="prayer_fajr_badge">الفجر</string>
+    <string name="prayer_fajr_offset_badge">الفجر %1$s د</string>
+    <string name="prayer_next_hint">الفجر الساعة %1$s</string>
+    <string name="prayer_added_toast">تمت إضافة منبّه ذكي: %1$s</string>
+
+    <!-- World Clock -->
+    <string name="world_local_label">التوقيت المحلي</string>
+    <string name="world_add_city">إضافة مدينة</string>
+    <string name="world_remove_city">حذف المدينة</string>
+    <string name="world_empty_cities">أضف مدناً لمقارنة التوقيت حول العالم.</string>
+    <string name="world_city_added">تمت إضافة %1$s</string>
+    <string name="world_no_matches">لا توجد مدن مطابقة لبحثك.</string>
+
+    <!-- Timer -->
+    <string name="timer_presets">مدد سريعة</string>
+    <string name="timer_custom">مؤقت مخصّص</string>
+    <string name="timer_start">بدء</string>
+    <string name="timer_pause">إيقاف مؤقت</string>
+    <string name="timer_resume">استئناف</string>
+    <string name="timer_reset">إعادة</string>
+    <string name="timer_plus_one">+١ د</string>
+    <string name="timer_label_hint">تسمية المؤقت (اختياري)</string>
+    <string name="timer_default_label">مؤقت</string>
+    <string name="timer_running">قيد التشغيل</string>
+    <string name="timer_paused">متوقف مؤقتاً</string>
+    <string name="timer_finished">انتهى الوقت</string>
+    <string name="timer_empty_title">جاهز وقتما تريد</string>
+    <string name="timer_empty_sub">اختر مدة سريعة أو أنشئ مؤقتاً مخصّصاً.</string>
+    <string name="timer_channel_live">المؤقتات النشطة</string>
+    <string name="timer_channel_alert">تنبيهات المؤقت</string>
+    <string name="timer_preset_fmt">%1$s د</string>
+    <string name="timer_dismiss">إيقاف</string>
+    <string name="timer_invalid">اختر مدة أكبر من صفر.</string>
+    <string name="timer_active_count">%1$s قيد التشغيل</string>
+
+    <!-- Stopwatch -->
+    <string name="sw_start">بدء</string>
+    <string name="sw_pause">إيقاف مؤقت</string>
+    <string name="sw_resume">استئناف</string>
+    <string name="sw_lap">جولة</string>
+    <string name="sw_reset">إعادة</string>
+    <string name="sw_lap_col">الجولة</string>
+    <string name="sw_split_col">الفاصل</string>
+    <string name="sw_total_col">الإجمالي</string>
+    <string name="sw_fastest">الأسرع</string>
+    <string name="sw_slowest">الأبطأ</string>
+    <string name="sw_running_notif">ساعة الإيقاف تعمل</string>
+    <string name="sw_channel_name">ساعة الإيقاف</string>
+    <string name="sw_empty_laps">اضغط جولة أثناء التشغيل لتسجيل الفواصل.</string>
+
+    <!-- Widget -->
+    <string name="widget_name">ساعة سهل</string>
+    <string name="widget_no_alarm">لا يوجد منبّه</string>
+
+    <!-- Settings -->
+    <string name="settings">الإعدادات</string>
+    <string name="section_appearance">المظهر واللغة</string>
+    <string name="theme_title">السمة</string>
+    <string name="theme_dark">زمردي داكن</string>
+    <string name="theme_light">فاتح</string>
+    <string name="theme_system">حسب النظام</string>
+    <string name="language_title">اللغة</string>
+    <string name="lang_system">حسب النظام</string>
+    <string name="lang_en">English</string>
+    <string name="lang_ar">العربية</string>
+    <string name="numeral_title">نمط الأرقام</string>
+    <string name="numeral_system">حسب النظام</string>
+    <string name="numeral_arabic">عربية هندية (١٢٣)</string>
+    <string name="numeral_western">إنجليزية (123)</string>
+    <string name="time_format_title">تنسيق الوقت</string>
+    <string name="time_format_12h">١٢ ساعة</string>
+    <string name="time_format_24h">٢٤ ساعة</string>
+
+    <string name="section_alarm_defaults">الإعدادات الافتراضية للمنبّه</string>
+    <string name="default_snooze_title">مدة الغفوة الافتراضية</string>
+    <string name="default_fade_title">مدة التدرّج الهادئ الافتراضية</string>
+    <string name="default_vibrate_title">الاهتزاز افتراضياً</string>
+
+    <string name="section_integrations">اتحاد سهل والصلاحيات</string>
+    <string name="adhan_link_title">ربط سهل للأذان</string>
+    <string name="adhan_link_open">فتح سهل للأذان</string>
+    <string name="perm_notifications">الإشعارات</string>
+    <string name="perm_exact_alarms">المنبّهات الدقيقة</string>
+    <string name="perm_ready">جاهز</string>
+    <string name="perm_setup">إعداد</string>
+
+    <string name="section_updates">التحديثات</string>
+    <string name="update_version">الإصدار %1$s</string>
+    <string name="update_check">التحقق من التحديثات</string>
+    <string name="update_checking">جاري التحقق…</string>
+    <string name="update_current">لديك أحدث إصدار</string>
+    <string name="update_available">يتوفر تحديث: %1$s</string>
+    <string name="update_open_release">فتح صفحة الإصدار</string>
+    <string name="update_error">تعذّر التحقق من التحديثات حالياً.</string>
+    <string name="update_auto">التحقق التلقائي من التحديثات</string>
+    <string name="about_title">عن ساعة سهل</string>
+    <string name="about_desc">جزء من عائلة تطبيقات سهل. ساعة هادئة بلا إعلانات وتعمل دون إنترنت مع المنبّهات والتوقيت العالمي والمؤقت وساعة الإيقاف.</string>
+</resources>

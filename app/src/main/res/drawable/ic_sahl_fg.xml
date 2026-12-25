@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Signature Sahl Gold Seal Frame -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M37,19h34a18,18 0,0 1,18 18v34a18,18 0,0 1,-18 18h-34a18,18 0,0 1,-18 -18v-34a18,18 0,0 1,18 -18z"
+        android:strokeWidth="2.4"
+        android:strokeAlpha="0.95">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="89"
+                android:endY="89"
+                android:startX="19"
+                android:startY="19"
+                android:type="linear">
+                <item android:color="#F7D36A" android:offset="0.0" />
+                <item android:color="#E5BC54" android:offset="0.5" />
+                <item android:color="#B88922" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- Top Jewel Dot -->
+    <path
+        android:fillColor="#F7D36A"
+        android:pathData="M54,16.8a2.2,2.2 0,1 1,0 4.4a2.2,2.2 0,1 1,0 -4.4z" />
+    <!-- Crisp Minimal Analog Clock Face -->
+    <path
+        android:fillColor="#18FFFFFF"
+        android:pathData="M54,35.5a18.5,18.5 0,1 1,0 37a18.5,18.5 0,1 1,0 -37z"
+        android:strokeWidth="2.6"
+        android:strokeColor="#FFF8E7" />
+    <!-- Cardinal Tick Marks (12, 3, 6, 9) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,39v3.2 M54,65.8v3.2 M39,54h3.2 M65.8,54h3.2"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFF8E7"
+        android:strokeLineCap="round" />
+    <!-- Gold Hour & Minute Hands (10:10) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L46.2,46.8"
+        android:strokeWidth="3.0"
+        android:strokeColor="#E5BC54"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L63.5,43.2"
+        android:strokeWidth="2.3"
+        android:strokeColor="#F7D36A"
+        android:strokeLineCap="round" />
+    <!-- Center Pivot Dot -->
+    <path
+        android:fillColor="#F7D36A"
+        android:pathData="M54,51.6a2.4,2.4 0,1 1,0 4.8a2.4,2.4 0,1 1,0 -4.8z" />
+</vector>

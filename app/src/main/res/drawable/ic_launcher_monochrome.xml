@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Signature Sahl Seal Frame -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M37,19h34a18,18 0,0 1,18 18v34a18,18 0,0 1,-18 18h-34a18,18 0,0 1,-18 -18v-34a18,18 0,0 1,18 -18z"
+        android:strokeWidth="2.4"
+        android:strokeAlpha="0.6"
+        android:strokeColor="#000000" />
+    <!-- Top Jewel Dot -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,16.8a2.2,2.2 0,1 1,0 4.4a2.2,2.2 0,1 1,0 -4.4z" />
+    <!-- Crisp Minimal Analog Clock Face -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,35.5a18.5,18.5 0,1 1,0 37a18.5,18.5 0,1 1,0 -37z"
+        android:strokeWidth="2.6"
+        android:strokeColor="#000000" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,39v3.2 M54,65.8v3.2 M39,54h3.2 M65.8,54h3.2"
+        android:strokeWidth="1.9"
+        android:strokeAlpha="0.7"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L46.2,46.8"
+        android:strokeWidth="3.0"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54 L63.5,43.2"
+        android:strokeWidth="2.3"
+        android:strokeColor="#000000"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M54,51.6a2.4,2.4 0,1 1,0 4.8a2.4,2.4 0,1 1,0 -4.8z" />
+</vector>
