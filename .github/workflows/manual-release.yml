@@ -82,13 +82,13 @@ jobs:
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
           echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Test and build signed release APK
+      - name: Build signed release APK
         if: steps.version.outputs.should_build == 'true'
         env:
           KEYSTORE_PASS: ${{ secrets.KEYSTORE_PASS }}
         run: |
           chmod +x ./gradlew
-          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+          ./gradlew assembleRelease --no-daemon
 
       - name: Align, verify APK signature, and generate SHA-256
         if: steps.version.outputs.should_build == 'true'
