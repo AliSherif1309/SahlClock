@@ -12,7 +12,7 @@ import android.widget.RemoteViews
  * Uses pure-white 78x78 seal ic_sahl_notif.xml and RemoteViews cards with Thmanyah font.
  */
 object SahlNotif {
-    const val EMERALD = 0xFF0E2A22.toInt()
+    const val EMERALD = 0xFF0B5D4B.toInt()
     const val GOLD = 0xFFE5BC54.toInt()
 
     const val CH_ALARMS = "sahl_clock_alarms"

@@ -45,12 +45,12 @@ import kotlin.math.sin
  * - Full edge-to-edge WindowInsets & RTL support
  */
 object ClockUi {
-    const val DARK_BG = 0xFF091E18.toInt()
-    const val DARK_SURFACE = 0xFF0E2A22.toInt()
-    const val DARK_SURFACE_ALT = 0xFF14362C.toInt()
-    const val DARK_RING = 0xFF214A3D.toInt()
-    const val GOLD = 0xFFE5BC54.toInt()
-    const val GOLD_BRIGHT = 0xFFF7D36A.toInt()
+    const val DARK_BG = 0xFF0F1715.toInt()
+    const val DARK_SURFACE = 0xFF18221F.toInt()
+    const val DARK_SURFACE_ALT = 0xFF1E2925.toInt()
+    const val DARK_RING = 0xFF2A3531.toInt()
+    const val GOLD = 0xFFE2C25B.toInt()
+    const val GOLD_BRIGHT = 0xFFF5C84C.toInt()
     const val EMERALD_ACCENT = 0xFF1E8A70.toInt()
     const val EMERALD_DEEP = 0xFF0B5D4B.toInt()
 
@@ -78,15 +78,15 @@ object ClockUi {
         val bg = if (dark) DARK_BG else 0xFFF4F1EA.toInt()
         val surface = if (dark) DARK_SURFACE else 0xFFFFFFFF.toInt()
         val surfaceAlt = if (dark) DARK_SURFACE_ALT else 0xFFF9F6EE.toInt()
-        val ink = if (dark) 0xFFF1F5F2.toInt() else 0xFF17221E.toInt()
-        val muted = if (dark) 0xFF9AB3A8.toInt() else 0xFF5F6E68.toInt()
+        val ink = if (dark) 0xFFEDEBE4.toInt() else 0xFF17221E.toInt()
+        val muted = if (dark) 0xFF9BA8A3.toInt() else 0xFF5F6E68.toInt()
         val ring = if (dark) DARK_RING else 0xFFDDD6C6.toInt()
         val gold = if (dark) GOLD else 0xFFB88922.toInt()
-        val goldSoft = if (dark) 0xFF2B2A14.toInt() else 0xFFFFF4D6.toInt()
+        val goldSoft = if (dark) 0xFF3A3015.toInt() else 0xFFFFF4D6.toInt()
         val emerald = if (dark) EMERALD_ACCENT else EMERALD_DEEP
-        val emeraldSoft = if (dark) 0xFF123B30.toInt() else 0xFFE2F2EA.toInt()
-        val accent = if (dark) GOLD else EMERALD_DEEP
-        val accentOn = if (dark) 0xFF091E18.toInt() else 0xFFFFFFFF.toInt()
+        val emeraldSoft = if (dark) 0xFF16342A.toInt() else 0xFFE2F2EA.toInt()
+        val accent = if (dark) EMERALD_ACCENT else EMERALD_DEEP
+        val accentOn = 0xFFFFFFFF.toInt()
         val red = if (dark) 0xFFEF7B7B.toInt() else 0xFFB23A3A.toInt()
         val redSoft = if (dark) 0xFF3A1D1D.toInt() else 0xFFF8E3E3.toInt()
         val fastest = if (dark) 0xFF5CE1B2.toInt() else 0xFF0B7A5C.toInt()
@@ -835,9 +835,9 @@ object ClockUi {
         gravity = Gravity.CENTER_VERTICAL
         minimumHeight = dp(ctx, 50)
         setPadding(dp(ctx, 12), dp(ctx, 6), dp(ctx, 12), dp(ctx, 6))
-        background = ripple(if (selected == true) shape(p.goldSoft, dp(ctx, 14)) else null, p.gold, dp(ctx, 14))
+        background = ripple(if (selected == true) shape(p.emeraldSoft, dp(ctx, 14)) else null, p.emerald, dp(ctx, 14))
         if (iconRes != 0) {
-            addView(icon(ctx, iconRes, if (selected == true) p.gold else p.muted).apply {
+            addView(icon(ctx, iconRes, if (selected == true) p.emerald else p.muted).apply {
                 (layoutParams as LinearLayout.LayoutParams).marginEnd = dp(ctx, 14)
             })
         }
@@ -846,7 +846,7 @@ object ClockUi {
             addView(label(ctx, trailing, p, 13f, color = p.muted))
         }
         if (selected != null) {
-            addView(icon(ctx, if (selected) R.drawable.ic_radio_on else R.drawable.ic_radio_off, if (selected) p.gold else p.muted, 20).apply {
+            addView(icon(ctx, if (selected) R.drawable.ic_radio_on else R.drawable.ic_radio_off, if (selected) p.emerald else p.muted, 20).apply {
                 (layoutParams as LinearLayout.LayoutParams).marginStart = dp(ctx, 10)
             })
         }

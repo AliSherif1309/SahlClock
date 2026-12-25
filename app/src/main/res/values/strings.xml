@@ -52,7 +52,7 @@
     <string name="alarm_in_m">In %1$sm</string>
     <string name="alarm_in_less_min">In less than a minute</string>
     <string name="alarm_empty_title">Rest peacefully</string>
-    <string name="alarm_empty_sub">Tap + to add an alarm or choose a smart Fajr preset above.</string>
+    <string name="alarm_empty_sub">Tap + to add an alarm or choose a smart Fajr preset below.</string>
     <string name="alarm_saved_in">Alarm set for %1$s</string>
     <string name="alarm_deleted">Alarm deleted</string>
     <string name="alarm_delete_confirm_title">Delete alarm?</string>

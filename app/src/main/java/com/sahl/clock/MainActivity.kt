@@ -297,8 +297,8 @@ class MainActivity : Activity() {
                 setPadding(ClockUi.dp(this@MainActivity, 6), ClockUi.dp(this@MainActivity, 6),
                     ClockUi.dp(this@MainActivity, 6), ClockUi.dp(this@MainActivity, 6))
                 background = ClockUi.ripple(
-                    if (selected) ClockUi.shape(p.goldSoft, ClockUi.dp(this@MainActivity, 16)) else null,
-                    p.gold, ClockUi.dp(this@MainActivity, 16),
+                    if (selected) ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@MainActivity, 16)) else null,
+                    p.emerald, ClockUi.dp(this@MainActivity, 16),
                 )
                 isClickable = true
                 isFocusable = true
@@ -309,8 +309,8 @@ class MainActivity : Activity() {
                         renderTab()
                     }
                 }
-                addView(ClockUi.icon(this@MainActivity, iconRes, if (selected) p.gold else p.muted, 22))
-                addView(ClockUi.label(this@MainActivity, text, p, 11.5f, bold = selected, color = if (selected) p.gold else p.muted).apply {
+                addView(ClockUi.icon(this@MainActivity, iconRes, if (selected) p.emerald else p.muted, 22))
+                addView(ClockUi.label(this@MainActivity, text, p, 11.5f, bold = selected, color = if (selected) p.emerald else p.muted).apply {
                     gravity = Gravity.CENTER
                     textAlignment = View.TEXT_ALIGNMENT_CENTER
                     isSingleLine = true
@@ -403,11 +403,14 @@ class MainActivity : Activity() {
             compareByDescending<AlarmItem> { it.enabled }.thenBy { it.hour * 60 + it.minute }
         )
 
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
+            setPadding(0, 0, 0, ClockUi.dp(this@MainActivity, 88))
+        }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 6),
-                ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 92))
+                ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 16))
         }
 
         // Next Alarm Hero Card
@@ -783,11 +786,14 @@ class MainActivity : Activity() {
         val isAr = ClockPrefs.isArabic(this)
         val cityIds = ClockPrefs.loadWorldCityIds(this)
 
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
+            setPadding(0, 0, 0, ClockUi.dp(this@MainActivity, 88))
+        }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 6),
-                ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 92))
+                ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 16))
         }
 
         // Local Hero Clock Card with AnalogClockView + large digital time
@@ -963,11 +969,14 @@ class MainActivity : Activity() {
         val timers = ClockPrefs.loadTimers(this)
         val nowMs = System.currentTimeMillis()
 
-        val scroll = ScrollView(this)
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
+            setPadding(0, 0, 0, ClockUi.dp(this@MainActivity, 88))
+        }
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 6),
-                ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 92))
+                ClockUi.dp(this@MainActivity, 16), ClockUi.dp(this@MainActivity, 16))
         }
 
         // Quick Presets Strip (1m, 5m, 10m, 15m, 30m)
