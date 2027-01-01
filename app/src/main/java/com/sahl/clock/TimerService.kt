@@ -80,7 +80,8 @@ class TimerService : Service() {
             ACTION_DISMISS_ALERT -> {
                 val id = intent.getLongExtra(AlarmScheduler.EXTRA_TIMER_ID, alertTimerId)
                 stopAlertSound()
-                updateTimer(id) { TimerEngine.reset(it) }
+                updateTimer(id) { if (it.finished) TimerEngine.reset(it) else it }
+                alertTimerId = -1L
             }
             ACTION_TIMER_FINISHED -> {
                 val id = intent.getLongExtra(AlarmScheduler.EXTRA_TIMER_ID, -1L)
@@ -117,10 +118,11 @@ class TimerService : Service() {
     }
 
     private fun handleFinished(timerId: Long) {
+        val now = System.currentTimeMillis()
         val list = ClockPrefs.loadTimers(this).map {
             if (it.id == timerId) {
                 AlarmScheduler.cancelTimer(this, it.id)
-                TimerEngine.markFinished(it)
+                TimerEngine.markFinished(it, now)
             } else it
         }
         ClockPrefs.saveTimers(this, list)
@@ -267,6 +269,15 @@ class TimerService : Service() {
                 runCatching { ctx.startForegroundService(Intent(ctx, TimerService::class.java).apply { action = ACTION_SYNC }) }
             } else {
                 runCatching { ctx.stopService(Intent(ctx, TimerService::class.java)) }
+            }
+        }
+
+        fun dismissAlert(ctx: Context, timerId: Long) {
+            runCatching {
+                ctx.startService(Intent(ctx, TimerService::class.java).apply {
+                    action = ACTION_DISMISS_ALERT
+                    putExtra(AlarmScheduler.EXTRA_TIMER_ID, timerId)
+                })
             }
         }
     }

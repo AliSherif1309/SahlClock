@@ -15,6 +15,7 @@ import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.text.InputType
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
@@ -101,6 +102,16 @@ object ClockUi {
     fun palette(ctx: Context): Palette = Palette(ClockPrefs.isDark(ctx))
     fun dp(ctx: Context, v: Int): Int = (v * ctx.resources.displayMetrics.density + 0.5f).toInt()
     fun dpF(ctx: Context, v: Float): Float = v * ctx.resources.displayMetrics.density
+
+    /** Subtle clock-tick haptic feedback with safe fallback. */
+    fun tickHaptic(view: View) {
+        runCatching {
+            val code = HapticFeedbackConstants.CLOCK_TICK
+            if (!view.performHapticFeedback(code)) {
+                view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            }
+        }
+    }
 
     class Action(
         val label: String,
@@ -397,6 +408,7 @@ object ClockUi {
             render()
             setOnClickListener {
                 checked = !checked
+                tickHaptic(this)
                 render()
                 onChange(checked)
             }
@@ -490,6 +502,7 @@ object ClockUi {
                     val next = (minVal + (maxVal - minVal) * frac).roundToInt().coerceIn(minVal, maxVal)
                     if (next != value) {
                         value = next
+                        tickHaptic(this)
                         invalidate()
                         onChanged(value)
                     }
@@ -501,6 +514,45 @@ object ClockUi {
                 }
             }
             return super.onTouchEvent(event)
+        }
+    }
+
+    /** Sleek capsule horizontal progress bar for inline timer cards. */
+    class LinearProgressView(ctx: Context, private val p: Palette) : View(ctx) {
+        private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.ring }
+        private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = p.emerald }
+        private val rect = RectF()
+
+        var fraction: Float = 1f
+            set(v) {
+                field = v.coerceIn(0f, 1f)
+                invalidate()
+            }
+
+        var activeColor: Int = p.emerald
+            set(v) {
+                field = v
+                fillPaint.color = v
+                invalidate()
+            }
+
+        init {
+            minimumHeight = dp(ctx, 6)
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat().coerceAtLeast(1f)
+            val r = h / 2f
+            rect.set(0f, 0f, w, h)
+            canvas.drawRoundRect(rect, r, r, trackPaint)
+            if (fraction > 0f) {
+                val fillW = (w * fraction).coerceAtLeast(h)
+                val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+                if (rtl) rect.set(w - fillW, 0f, w, h)
+                else rect.set(0f, 0f, fillW, h)
+                canvas.drawRoundRect(rect, r, r, fillPaint)
+            }
         }
     }
 
@@ -660,6 +712,19 @@ object ClockUi {
                 field = value
                 invalidate()
             }
+
+        /** Optional overrides for OLED Nightstand analog mode. */
+        fun applyColors(dialColor: Int, ringColor: Int, majorTick: Int, minorTick: Int, hourColor: Int, minuteColor: Int, secondColor: Int, pivotColor: Int) {
+            dialFill.color = dialColor
+            dialRing.color = ringColor
+            tickMajor.color = majorTick
+            tickMinor.color = minorTick
+            hourPaint.color = hourColor
+            minutePaint.color = minuteColor
+            secondPaint.color = secondColor
+            pivotPaint.color = pivotColor
+            invalidate()
+        }
 
         override fun onDraw(canvas: Canvas) {
             val size = min(width, height).toFloat()

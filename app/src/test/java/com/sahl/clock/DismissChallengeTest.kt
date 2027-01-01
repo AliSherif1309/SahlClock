@@ -49,4 +49,33 @@ class DismissChallengeTest {
         assertFalse(DismissChallenge.isShakeAcceleration(0f, 0f, 9.8f))
         assertTrue(DismissChallenge.isShakeAcceleration(12f, 8f, 6f))
     }
+
+    @Test
+    fun memoryPatternGeneratesDistinctTilesAndValidatesSteps() {
+        val rng = Random(7)
+        val easy = DismissChallenge.generateMemoryPattern(AlarmItem.LEVEL_EASY, rng)
+        assertEquals(4, easy.sequence.size)
+        assertEquals(4, easy.sequence.toSet().size)
+        assertTrue(easy.sequence.all { it in 0..8 })
+
+        val med = DismissChallenge.generateMemoryPattern(AlarmItem.LEVEL_MEDIUM, rng)
+        assertEquals(5, med.sequence.size)
+        assertEquals(5, med.sequence.toSet().size)
+        assertTrue(med.sequence.all { it in 0..8 })
+
+        easy.sequence.forEachIndexed { idx, tile ->
+            assertTrue(DismissChallenge.validateMemoryStep(easy, idx, tile))
+            assertFalse(DismissChallenge.validateMemoryStep(easy, idx, (tile + 1) % 9))
+        }
+        assertFalse(DismissChallenge.validateMemoryStep(easy, 99, 0))
+    }
+
+    @Test
+    fun clampChallengeCountRestrictsToOneThroughThree() {
+        assertEquals(1, DismissChallenge.clampChallengeCount(0))
+        assertEquals(1, DismissChallenge.clampChallengeCount(-2))
+        assertEquals(2, DismissChallenge.clampChallengeCount(2))
+        assertEquals(3, DismissChallenge.clampChallengeCount(3))
+        assertEquals(3, DismissChallenge.clampChallengeCount(9))
+    }
 }

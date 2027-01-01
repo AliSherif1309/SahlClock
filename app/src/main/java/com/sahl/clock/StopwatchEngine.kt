@@ -47,5 +47,53 @@ object StopwatchEngine {
         }
         return if (fastest.splitMs == slowest.splitMs) -1 to -1
         else fastest.index to slowest.index
+        return if (fastest.splitMs == slowest.splitMs) -1 to -1
+        else fastest.index to slowest.index
+    }
+
+    /** Returns elapsed milliseconds since the previous lap (or 0 if no laps yet and elapsed == 0). */
+    fun currentLapElapsedAt(state: StopwatchState, nowMs: Long): Long {
+        val total = elapsedAt(state, nowMs)
+        val prevTotal = state.laps.firstOrNull()?.totalMs ?: 0L
+        return (total - prevTotal).coerceAtLeast(0L)
+    }
+
+    /** Returns the arithmetic mean split time across [laps], or 0 if empty. */
+    fun averageSplitMs(laps: List<LapItem>): Long {
+        if (laps.isEmpty()) return 0L
+        return laps.sumOf { it.splitMs } / laps.size
+    }
+
+    /** Formats a clean multi-line lap report suitable for sharing via Intent.ACTION_SEND. */
+    fun formatShareText(
+        state: StopwatchState,
+        nowMs: Long,
+        isArabic: Boolean,
+        arabicNumerals: Boolean,
+    ): String {
+        val total = elapsedAt(state, nowMs)
+        val avg = averageSplitMs(state.laps)
+        val sb = StringBuilder()
+        sb.appendLine(if (isArabic) "ساعة سهل — تقرير الجولات" else "Sahl Clock — Lap Report")
+        sb.appendLine(
+            (if (isArabic) "الإجمالي: " else "Total: ") + NumeralFormatter.formatStopwatchFull(total, arabicNumerals)
+        )
+        if (state.laps.isNotEmpty()) {
+            sb.appendLine(
+                (if (isArabic) "المتوسط: " else "Average: ") + NumeralFormatter.formatStopwatchFull(avg, arabicNumerals)
+            )
+            sb.appendLine()
+            state.laps.sortedBy { it.index }.forEach { lap ->
+                val idx = NumeralFormatter.formatDigits(lap.index.toString(), arabicNumerals)
+                val split = NumeralFormatter.formatStopwatchFull(lap.splitMs, arabicNumerals)
+                val tot = NumeralFormatter.formatStopwatchFull(lap.totalMs, arabicNumerals)
+                if (isArabic) {
+                    sb.appendLine("#$idx — الفاصل: $split | الإجمالي: $tot")
+                } else {
+                    sb.appendLine("#$idx — Split: $split | Total: $tot")
+                }
+            }
+        }
+        return sb.toString().trim()
     }
 }

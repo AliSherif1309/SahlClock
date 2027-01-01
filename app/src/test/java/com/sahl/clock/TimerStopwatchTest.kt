@@ -75,4 +75,33 @@ class TimerStopwatchTest {
         assertEquals(0L, sw.accumulatedMs)
         assertTrue(sw.laps.isEmpty())
     }
+
+    @Test
+    fun timerOvertimeTracksElapsedSinceFinished() {
+        val t0 = TimerEngine.create(id = 7, label = "Eggs", durationMs = 60_000L, nowMs = 0L)
+        assertEquals(0L, TimerEngine.overtimeAt(t0, 65_000L))
+        val finished = TimerEngine.markFinished(t0, nowMs = 60_000L)
+        assertEquals(60_000L, finished.finishedAtEpochMs)
+        assertEquals(14_000L, TimerEngine.overtimeAt(finished, 74_000L))
+        assertEquals(0L, TimerEngine.overtimeAt(finished, 50_000L))
+    }
+
+    @Test
+    fun stopwatchCurrentLapAverageAndShareText() {
+        var sw = StopwatchEngine.start(StopwatchEngine.reset(), 0L)
+        sw = StopwatchEngine.lap(sw, 4_000L) // lap 1 = 4s
+        sw = StopwatchEngine.lap(sw, 10_000L) // lap 2 = 6s
+        assertEquals(3_000L, StopwatchEngine.currentLapElapsedAt(sw, 13_000L))
+        assertEquals(5_000L, StopwatchEngine.averageSplitMs(sw.laps))
+
+        val en = StopwatchEngine.formatShareText(sw, 13_000L, isArabic = false, arabicNumerals = false)
+        assertTrue(en.contains("Sahl Clock"))
+        assertTrue(en.contains("#1"))
+        assertTrue(en.contains("#2"))
+        assertTrue(en.contains("Average"))
+
+        val ar = StopwatchEngine.formatShareText(sw, 13_000L, isArabic = true, arabicNumerals = true)
+        assertTrue(ar.contains("ساعة سهل"))
+        assertTrue(ar.contains("المتوسط"))
+    }
 }

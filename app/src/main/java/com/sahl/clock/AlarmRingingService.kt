@@ -223,18 +223,26 @@ class AlarmRingingService : Service() {
             .setAutoCancel(false)
             .setContentIntent(fullScreenPi)
             .setFullScreenIntent(fullScreenPi, true)
-            .addAction(Notification.Action.Builder(null, snoozeLabel, snoozePi).build())
-            .addAction(Notification.Action.Builder(null, c.getString(R.string.alarm_dismiss), dismissPi).build())
+
+        if (AlarmMath.canSnooze(alarm)) {
+            b.addAction(Notification.Action.Builder(null, snoozeLabel, snoozePi).build())
+        }
+        // Only allow direct notification dismiss when the alarm has no smart dismiss challenge.
+        if (!alarm.hasChallenge()) {
+            b.addAction(Notification.Action.Builder(null, c.getString(R.string.alarm_dismiss), dismissPi).build())
+        }
 
         return SahlNotif.applyAlertCard(c, b, kicker, badge, title, subtitle).build()
     }
 
     private fun dismissAlarm(alarmId: Long) {
         stopMediaAndVibration()
+        val now = System.currentTimeMillis()
         val alarms = ClockPrefs.loadAlarms(this).map { a ->
             if (a.id == alarmId) {
-                if (a.repeatDays == 0) a.copy(enabled = false, snoozedUntilMs = 0L)
-                else a.copy(enabled = true, snoozedUntilMs = 0L)
+                val clearedSkip = if (a.skipUntilMs <= now) 0L else a.skipUntilMs
+                if (a.repeatDays == 0) a.copy(enabled = false, snoozedUntilMs = 0L, snoozeCount = 0, skipUntilMs = clearedSkip)
+                else a.copy(enabled = true, snoozedUntilMs = 0L, snoozeCount = 0, skipUntilMs = clearedSkip)
             } else a
         }
         ClockPrefs.saveAlarms(this, alarms)
@@ -246,10 +254,14 @@ class AlarmRingingService : Service() {
     }
 
     private fun snoozeAlarm(alarmId: Long, snoozeMin: Int) {
+        val current = ClockPrefs.loadAlarms(this).firstOrNull { it.id == alarmId } ?: return
+        if (!AlarmMath.canSnooze(current)) {
+            return
+        }
         stopMediaAndVibration()
         val target = AlarmMath.snoozeTriggerMillis(System.currentTimeMillis(), snoozeMin)
         val alarms = ClockPrefs.loadAlarms(this).map { a ->
-            if (a.id == alarmId) a.copy(enabled = true, snoozedUntilMs = target) else a
+            if (a.id == alarmId) a.copy(enabled = true, snoozedUntilMs = target, snoozeCount = a.snoozeCount + 1) else a
         }
         ClockPrefs.saveAlarms(this, alarms)
         alarms.firstOrNull { it.id == alarmId }?.let { AlarmScheduler.scheduleAlarm(this, it) }

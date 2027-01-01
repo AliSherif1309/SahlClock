@@ -248,4 +248,78 @@
     <string name="timer_fav_name_required">Enter a name for this favorite timer.</string>
     <string name="timer_fav_delete_title">Delete favorite?</string>
     <string name="timer_fav_delete_msg">Remove "%1$s" from favorite timers?</string>
+
+    <!-- v0.3 10x Upgrade -->
+    <string name="alarm_nap_15">Nap 15m</string>
+    <string name="alarm_nap_20">Nap 20m</string>
+    <string name="alarm_nap_30">Nap 30m</string>
+    <string name="alarm_nap_45">Nap 45m</string>
+    <string name="alarm_nap_90">Cycle 90m</string>
+    <string name="alarm_nap_label">Quick Nap (%1$sm)</string>
+    <string name="alarm_skip_next">Skip next</string>
+    <string name="alarm_skipped_restore">Skipped · Restore</string>
+    <string name="alarm_cancel_snooze">Cancel snooze</string>
+    <string name="alarm_snooze_limit_title">Snooze limit</string>
+    <string name="alarm_snooze_unlimited">Unlimited</string>
+    <string name="alarm_snooze_none">No snooze</string>
+    <string name="alarm_snooze_times">%1$s×</string>
+    <string name="alarm_no_snoozes_left">No snoozes left</string>
+    <string name="alarm_snoozes_remaining">%1$s snoozes left</string>
+    <string name="alarm_preview">Preview</string>
+    <string name="alarm_duplicate">Duplicate</string>
+    <string name="alarm_duplicated">Alarm duplicated</string>
+
+    <string name="challenge_memory">Memory</string>
+    <string name="challenge_badge_memory">Memory</string>
+    <string name="challenge_count_label">Problems</string>
+    <string name="challenge_progress_fmt">%1$s / %2$s</string>
+    <string name="challenge_memory_watch">Watch the pattern…</string>
+    <string name="challenge_memory_repeat">Repeat the pattern</string>
+    <string name="challenge_memory_replay">Replay</string>
+    <string name="challenge_memory_easy">Easy (4)</string>
+    <string name="challenge_memory_medium">Medium (5)</string>
+
+    <string name="bedtime_cycles_title">Sleep cycles (+15m to fall asleep)</string>
+    <string name="bedtime_cycle_chip">%1$s cycles · %2$s</string>
+    <string name="bedtime_wake_fajr">Wake at Fajr</string>
+    <string name="bedtime_cycles_approx">~%1$s cycles</string>
+
+    <string name="world_compare_title">Compare times</string>
+    <string name="world_now">Now</string>
+    <string name="world_yesterday">Yesterday</string>
+    <string name="world_today">Today</string>
+    <string name="world_tomorrow">Tomorrow</string>
+    <string name="world_business_hours">Work hours</string>
+    <string name="world_off_hours">Off hours</string>
+    <string name="world_move_to_top">Move to top</string>
+    <string name="world_set_alarm_city">Set alarm in city time</string>
+    <string name="world_utc_offset">UTC%1$s</string>
+    <string name="world_preview_shift">Previewing %1$s</string>
+
+    <string name="timer_mode_timers">Timers</string>
+    <string name="timer_mode_focus">Focus</string>
+    <string name="timer_plus_five">+5m</string>
+    <string name="timer_save_to_fav">Save to favorites</string>
+    <string name="pomo_focus">Focus</string>
+    <string name="pomo_short_break">Short break</string>
+    <string name="pomo_long_break">Long break</string>
+    <string name="pomo_skip">Skip</string>
+    <string name="pomo_stats">%1$s sessions · %2$sm focused</string>
+    <string name="pomo_round_label">Round %1$s / %2$s</string>
+    <string name="pomo_notif_done">Phase complete</string>
+    <string name="pomo_preset_fmt">%1$s/%2$s</string>
+
+    <string name="sw_current_lap">Lap %1$s</string>
+    <string name="sw_keep_awake">Keep screen on</string>
+    <string name="sw_best">Best</string>
+    <string name="sw_avg">Avg</string>
+    <string name="sw_worst">Worst</string>
+    <string name="sw_share">Share</string>
+    <string name="sw_share_title">Share lap report</string>
+
+    <string name="nightstand_style_digital">Digital</string>
+    <string name="nightstand_style_analog">Analog</string>
+    <string name="nightstand_color_amber">Amber</string>
+    <string name="nightstand_brightness_pct">%1$s%%</string>
+    <string name="nightstand_next_prayer">%1$s · %2$s</string>
 </resources>

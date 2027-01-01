@@ -45,4 +45,28 @@ class BedtimeMathTest {
         assertEquals(ms("2026-06-01", "22:30"), BedtimeMath.nextReminderEpochMillis(enabled, ms("2026-06-01", "21:00"), zone))
         assertEquals(ms("2026-06-02", "22:30"), BedtimeMath.nextReminderEpochMillis(enabled, ms("2026-06-01", "22:45"), zone))
     }
+
+    @Test
+    fun sleepCycleOptionsCalculateWithLatencyAndMidnightWrap() {
+        val opts = BedtimeMath.sleepCycleOptionsFromBedtime(23, 0)
+        assertEquals(3, opts.size)
+        // 4 cycles (6h) + 15m latency = 23:00 + 6:15 = 05:15
+        assertEquals(4, opts[0].cycles)
+        assertEquals(5, opts[0].wakeHour)
+        assertEquals(15, opts[0].wakeMinute)
+        // 5 cycles (7.5h) + 15m latency = 23:00 + 7:45 = 06:45
+        assertEquals(5, opts[1].cycles)
+        assertEquals(6, opts[1].wakeHour)
+        assertEquals(45, opts[1].wakeMinute)
+        // 6 cycles (9h) + 15m latency = 23:00 + 9:15 = 08:15
+        assertEquals(6, opts[2].cycles)
+        assertEquals(8, opts[2].wakeHour)
+        assertEquals(15, opts[2].wakeMinute)
+    }
+
+    @Test
+    fun cycleCountApproxSubtractsLatency() {
+        val fiveCycles = BedtimeConfig(23, 0, 6, 45) // 465m - 15m = 450m = 5.0 cycles
+        assertEquals(5.0, BedtimeMath.cycleCountApprox(fiveCycles), 0.01)
+    }
 }

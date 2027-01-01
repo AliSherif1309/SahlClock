@@ -39,21 +39,30 @@ class ClockWidgetProvider : AppWidgetProvider() {
             val rv = RemoteViews(context.packageName, R.layout.widget_clock)
 
             val arabic = ClockPrefs.useArabicNumerals(context)
+            val is24 = ClockPrefs.is24h(context)
+            rv.setCharSequence(R.id.widget_time, "setFormat12Hour", if (is24) "HH:mm" else "h:mm a")
+            rv.setCharSequence(R.id.widget_time, "setFormat24Hour", if (is24) "HH:mm" else "h:mm a")
+
+            val prayerInfo = ClockPrefs.cachedPrayerInfo(context)
             val next = AlarmMath.findNextAlarm(
                 alarms = ClockPrefs.loadAlarms(context),
                 nowMs = System.currentTimeMillis(),
                 zone = ZoneId.systemDefault(),
-                fajrTodayMs = ClockPrefs.cachedFajrToday(context),
-                fajrTomorrowMs = ClockPrefs.cachedFajrTomorrow(context),
+                fajrTodayMs = prayerInfo.todayMs,
+                fajrTomorrowMs = prayerInfo.tomorrowMs,
+                prayerTodayMap = prayerInfo.todayByPrayer,
+                prayerTomorrowMap = prayerInfo.tomorrowByPrayer,
             )
             val nextText = if (next != null) {
                 val zdt = Instant.ofEpochMilli(next.second).atZone(ZoneId.systemDefault())
                 val (t, ap) = NumeralFormatter.formatClock(
-                    zdt.hour, zdt.minute, ClockPrefs.is24h(context), arabic,
+                    zdt.hour, zdt.minute, is24, arabic,
                     c.getString(R.string.am), c.getString(R.string.pm),
                 )
                 val formatted = if (ap.isNotEmpty()) "$t $ap" else t
-                "${c.getString(R.string.alarm_next_prefix)}: $formatted"
+                val shortLabel = next.first.label.trim().take(16)
+                if (shortLabel.isNotEmpty()) "$shortLabel · $formatted"
+                else "${c.getString(R.string.alarm_next_prefix)}: $formatted"
             } else {
                 c.getString(R.string.widget_no_alarm)
             }
