@@ -26,6 +26,7 @@ object SahlNotif {
     const val ID_TIMER_ALERT = 2002
     const val ID_STOPWATCH_LIVE = 3001
     const val ID_BEDTIME_REMINDER = 4001
+    const val ID_POMODORO_ALERT = 5001
 
     fun ensureChannels(ctx: Context) {
         val c = ClockPrefs.localize(ctx)

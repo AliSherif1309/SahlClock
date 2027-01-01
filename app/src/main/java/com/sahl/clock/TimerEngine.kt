@@ -86,10 +86,15 @@ object TimerEngine {
         }
     }
 
-    fun markFinished(timer: TimerItem): TimerItem = timer.copy(
+    fun markFinished(timer: TimerItem, nowMs: Long = 0L): TimerItem = timer.copy(
         remainingMs = 0L,
         endEpochMs = 0L,
         running = false,
         finished = true,
+        finishedAtEpochMs = nowMs,
     )
+
+    fun overtimeAt(timer: TimerItem, nowMs: Long): Long =
+        if (timer.finished && timer.finishedAtEpochMs > 0L) (nowMs - timer.finishedAtEpochMs).coerceAtLeast(0L)
+        else 0L
 }

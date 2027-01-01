@@ -10,8 +10,40 @@ import java.time.ZonedDateTime
  */
 object BedtimeMath {
     const val MINUTES_PER_DAY = 24 * 60
+    const val SLEEP_LATENCY_MINUTES = 15
+    const val CYCLE_MINUTES = 90
 
     enum class SleepQuality { SHORT, OPTIMAL, EXTENDED }
+
+    data class SleepCycleOption(
+        val cycles: Int,
+        val wakeHour: Int,
+        val wakeMinute: Int,
+        val sleepHours: Int,
+        val sleepMinutes: Int,
+    )
+
+    /** Returns optimal wake-time options for 4, 5, and 6 90-minute cycles (+15m fall-asleep latency). */
+    fun sleepCycleOptionsFromBedtime(bedHour: Int, bedMinute: Int): List<SleepCycleOption> {
+        val bedTotal = bedHour.coerceIn(0, 23) * 60 + bedMinute.coerceIn(0, 59)
+        return listOf(4, 5, 6).map { cycles ->
+            val sleepMins = cycles * CYCLE_MINUTES
+            val wakeTotal = (bedTotal + SLEEP_LATENCY_MINUTES + sleepMins) % MINUTES_PER_DAY
+            SleepCycleOption(
+                cycles = cycles,
+                wakeHour = wakeTotal / 60,
+                wakeMinute = wakeTotal % 60,
+                sleepHours = sleepMins / 60,
+                sleepMinutes = sleepMins % 60,
+            )
+        }
+    }
+
+    /** Approximate number of 90-minute sleep cycles after subtracting 15m fall-asleep latency. */
+    fun cycleCountApprox(config: BedtimeConfig): Double {
+        val dur = durationMinutes(config.bedHour, config.bedMinute, config.wakeHour, config.wakeMinute)
+        return (dur - SLEEP_LATENCY_MINUTES).coerceAtLeast(0).toDouble() / CYCLE_MINUTES.toDouble()
+    }
 
     /** Total sleep duration in minutes between bedtime and wake time (wraps cleanly over midnight). */
     fun durationMinutes(bedHour: Int, bedMinute: Int, wakeHour: Int, wakeMinute: Int): Int {

@@ -26,6 +26,10 @@ object ClockPrefs {
     private const val KEY_VOL_SNOOZE = "volume_to_snooze"
     private const val KEY_NIGHTSTAND_GOLD = "nightstand_gold"
     private const val KEY_NIGHTSTAND_DIM = "nightstand_dim" // 0 = ultra-dim, 1 = dim, 2 = normal
+    private const val KEY_NIGHTSTAND_STYLE = "nightstand_style" // "digital" | "analog"
+    private const val KEY_NIGHTSTAND_COLOR = "nightstand_color" // "emerald" | "gold" | "amber"
+    private const val KEY_POMODORO = "pomodoro_json"
+    private const val KEY_SW_KEEP_AWAKE = "sw_keep_awake"
     private const val KEY_AUTO_UPDATE = "auto_update"
     private const val KEY_ALARMS = "alarms_json"
     private const val KEY_CITIES = "world_cities_json"
@@ -80,7 +84,33 @@ object ClockPrefs {
     fun setVolumeToSnooze(ctx: Context, value: Boolean) = sp(ctx).edit().putBoolean(KEY_VOL_SNOOZE, value).apply()
 
     fun nightstandGold(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_NIGHTSTAND_GOLD, false)
-    fun setNightstandGold(ctx: Context, gold: Boolean) = sp(ctx).edit().putBoolean(KEY_NIGHTSTAND_GOLD, gold).apply()
+    fun setNightstandGold(ctx: Context, gold: Boolean) {
+        sp(ctx).edit()
+            .putBoolean(KEY_NIGHTSTAND_GOLD, gold)
+            .putString(KEY_NIGHTSTAND_COLOR, if (gold) "gold" else "emerald")
+            .apply()
+    }
+
+    fun nightstandStyle(ctx: Context): String =
+        sp(ctx).getString(KEY_NIGHTSTAND_STYLE, "digital")?.takeIf { it == "analog" || it == "digital" } ?: "digital"
+    fun setNightstandStyle(ctx: Context, style: String) =
+        sp(ctx).edit().putString(KEY_NIGHTSTAND_STYLE, if (style == "analog") "analog" else "digital").apply()
+
+    fun nightstandColor(ctx: Context): String {
+        val raw = sp(ctx).getString(KEY_NIGHTSTAND_COLOR, null)
+        if (raw == "emerald" || raw == "gold" || raw == "amber") return raw
+        return if (nightstandGold(ctx)) "gold" else "emerald"
+    }
+    fun setNightstandColor(ctx: Context, color: String) {
+        val valid = if (color == "gold" || color == "amber") color else "emerald"
+        sp(ctx).edit()
+            .putString(KEY_NIGHTSTAND_COLOR, valid)
+            .putBoolean(KEY_NIGHTSTAND_GOLD, valid == "gold")
+            .apply()
+    }
+
+    fun stopwatchKeepAwake(ctx: Context): Boolean = sp(ctx).getBoolean(KEY_SW_KEEP_AWAKE, true)
+    fun setStopwatchKeepAwake(ctx: Context, value: Boolean) = sp(ctx).edit().putBoolean(KEY_SW_KEEP_AWAKE, value).apply()
 
     fun nightstandDim(ctx: Context): Int = sp(ctx).getInt(KEY_NIGHTSTAND_DIM, 0).coerceIn(0, 2)
     fun setNightstandDim(ctx: Context, level: Int) = sp(ctx).edit().putInt(KEY_NIGHTSTAND_DIM, level.coerceIn(0, 2)).apply()
@@ -267,5 +297,16 @@ object ClockPrefs {
 
     fun saveStopwatch(ctx: Context, state: StopwatchState) {
         sp(ctx).edit().putString(KEY_STOPWATCH, state.toJson().toString()).apply()
+    }
+
+    // ------------------------------------------------------------------ Pomodoro
+
+    fun loadPomodoro(ctx: Context): PomodoroState {
+        val raw = sp(ctx).getString(KEY_POMODORO, null) ?: return PomodoroState()
+        return runCatching { PomodoroState.fromJson(JSONObject(raw)) }.getOrDefault(PomodoroState())
+    }
+
+    fun savePomodoro(ctx: Context, state: PomodoroState) {
+        sp(ctx).edit().putString(KEY_POMODORO, state.toJson().toString()).apply()
     }
 }

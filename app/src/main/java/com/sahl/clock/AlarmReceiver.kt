@@ -100,6 +100,53 @@ class AlarmReceiver : BroadcastReceiver() {
                 // Schedule next night's reminder.
                 AlarmScheduler.scheduleBedtimeReminder(context)
             }
+
+            AlarmScheduler.ACTION_FIRE_POMODORO -> {
+                SahlNotif.ensureChannels(context)
+                val now = System.currentTimeMillis()
+                val cur = ClockPrefs.loadPomodoro(context)
+                if (!cur.running || cur.endEpochMs > now + 2_000L) return
+                val next = PomodoroEngine.advancePhase(cur, now, autoStart = false, creditFocus = true)
+                ClockPrefs.savePomodoro(context, next)
+                AlarmScheduler.cancelPomodoro(context)
+
+                val c = ClockPrefs.localize(context)
+                val arabic = ClockPrefs.useArabicNumerals(context)
+                val phaseLabel = when (next.phase) {
+                    PomodoroPhase.FOCUS -> c.getString(R.string.pomo_focus)
+                    PomodoroPhase.SHORT_BREAK -> c.getString(R.string.pomo_short_break)
+                    PomodoroPhase.LONG_BREAK -> c.getString(R.string.pomo_long_break)
+                }
+                val openPi = PendingIntent.getActivity(
+                    context,
+                    501,
+                    Intent(context, MainActivity::class.java).apply {
+                        putExtra(MainActivity.EXTRA_TAB, MainActivity.TAB_TIMER)
+                        putExtra(MainActivity.EXTRA_TIMER_FOCUS, true)
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val badge = NumeralFormatter.formatDuration(PomodoroEngine.phaseDurationMs(next), arabic)
+                val b = Notification.Builder(context, SahlNotif.CH_TIMERS_ALERT)
+                    .setCategory(Notification.CATEGORY_ALARM)
+                    .setPriority(Notification.PRIORITY_HIGH)
+                    .setVisibility(Notification.VISIBILITY_PUBLIC)
+                    .setAutoCancel(true)
+                    .setContentIntent(openPi)
+                val notif = SahlNotif.applyAlertCard(
+                    c, b,
+                    kicker = c.getString(R.string.timer_mode_focus),
+                    badge = badge,
+                    title = c.getString(R.string.pomo_notif_done),
+                    subtitle = phaseLabel,
+                ).build()
+                runCatching {
+                    context.getSystemService(NotificationManager::class.java)
+                        ?.notify(SahlNotif.ID_POMODORO_ALERT, notif)
+                }
+                context.sendBroadcast(Intent(TimerService.ACTION_TIMERS_CHANGED).setPackage(context.packageName))
+            }
         }
     }
 }

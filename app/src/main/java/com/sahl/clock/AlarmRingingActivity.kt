@@ -8,6 +8,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
 import android.graphics.Typeface
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -15,6 +16,8 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
@@ -24,6 +27,8 @@ import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -32,25 +37,40 @@ import android.widget.TextView
 /**
  * Full-screen lockscreen-capable ringing screen in Classic Sahl palette.
  * Supports:
- * - Smart Dismiss Challenges: Math Problem (Easy/Medium with custom dark keypad) & Shake Phone (5..15 shakes)
+ * - Smart Dismiss Challenges: Math Problem (1..3 problems, Easy/Medium), Shake Phone (5..15), Memory Tile Sequence (4/5 tiles)
+ * - Snooze limit enforcement (`maxSnoozes`)
  * - Optional Flip-to-Snooze & Volume-Down-to-Snooze
  * - Live prayer badge for all 6 SahlAdhan prayers
+ * - Disabled back button while ringing
  */
 class AlarmRingingActivity : Activity(), SensorEventListener {
+    private val uiHandler = Handler(Looper.getMainLooper())
     private var alarmId: Long = -1L
     private var alarm: AlarmItem? = null
     private var pulseAnimX: ObjectAnimator? = null
     private var pulseAnimY: ObjectAnimator? = null
+    private var backCallback: Any? = null
 
     private var sensorManager: SensorManager? = null
     private var accelerometer: Sensor? = null
 
-    // Challenge state
+    // Math challenge state
     private var mathProblem: DismissChallenge.MathProblem? = null
     private var mathInput = StringBuilder()
+    private var mathTotalCount = 1
+    private var mathSolvedCount = 0
     private var mathAnswerTv: TextView? = null
     private var mathPromptTv: TextView? = null
+    private var mathProgressTv: TextView? = null
     private var mathFeedbackTv: TextView? = null
+
+    // Memory challenge state
+    private var memoryPattern: DismissChallenge.MemoryPattern? = null
+    private var memoryStepIndex = 0
+    private var memoryAcceptingInput = false
+    private val memoryTiles = mutableListOf<View>()
+    private var memoryStatusTv: TextView? = null
+    private var memoryCardView: View? = null
 
     private var shakeCount = 0
     private var shakeTarget = 10
@@ -73,6 +93,7 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
         super.attachBaseContext(ClockPrefs.localize(newBase))
     }
 
+    @android.annotation.SuppressLint("UnspecifiedRegisterReceiverFlag")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableLockscreenDisplay()
@@ -179,8 +200,10 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
         // Challenge Panel OR Spacer
         when (currentAlarm?.challengeType) {
             AlarmItem.CHALLENGE_MATH -> {
+                mathTotalCount = DismissChallenge.clampChallengeCount(currentAlarm.challengeCount)
+                mathSolvedCount = 0
                 root.addView(buildMathChallengeCard(p, arabic, currentAlarm.challengeLevel),
-                    ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, top = ClockUi.dp(this, 14)))
+                    ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, top = ClockUi.dp(this, 12)))
                 root.addView(View(this), ClockUi.lp(MATCH_PARENT, 0, 1f))
             }
 
@@ -191,34 +214,60 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
                 root.addView(View(this), ClockUi.lp(MATCH_PARENT, 0, 1f))
             }
 
+            AlarmItem.CHALLENGE_MEMORY -> {
+                root.addView(buildMemoryChallengeCard(p, arabic, currentAlarm.challengeLevel),
+                    ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, top = ClockUi.dp(this, 14)))
+                root.addView(View(this), ClockUi.lp(MATCH_PARENT, 0, 1f))
+            }
+
             else -> {
                 root.addView(View(this), ClockUi.lp(MATCH_PARENT, 0, 1f))
             }
         }
 
-        // Snooze hint (flip / volume down)
-        if (ClockPrefs.flipToSnooze(this) || ClockPrefs.volumeToSnooze(this)) {
-            root.addView(ClockUi.label(this, getString(R.string.snooze_gesture_hint), p, 11.5f, color = p.muted).apply {
+        val canSnoozeNow = currentAlarm == null || AlarmMath.canSnooze(currentAlarm)
+        if (canSnoozeNow) {
+            // Show remaining snoozes hint when limited
+            if (currentAlarm != null && currentAlarm.maxSnoozes > 0) {
+                val left = (currentAlarm.maxSnoozes - currentAlarm.snoozeCount).coerceAtLeast(0)
+                root.addView(ClockUi.label(
+                    this,
+                    getString(R.string.alarm_snoozes_remaining, NumeralFormatter.formatDigits(left.toString(), arabic)),
+                    p, 11.5f, bold = true, color = p.gold,
+                ).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                }, ClockUi.lp(bottom = ClockUi.dp(this, 4)))
+            }
+            // Snooze hint (flip / volume down)
+            if (ClockPrefs.flipToSnooze(this) || ClockPrefs.volumeToSnooze(this)) {
+                root.addView(ClockUi.label(this, getString(R.string.snooze_gesture_hint), p, 11.5f, color = p.muted).apply {
+                    gravity = Gravity.CENTER
+                    textAlignment = View.TEXT_ALIGNMENT_CENTER
+                }, ClockUi.lp(bottom = ClockUi.dp(this, 8)))
+            }
+
+            // Snooze pills (5m / 10m / 15m)
+            val snoozeRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            listOf(5, 10, 15).forEachIndexed { idx, mins ->
+                val lbl = getString(R.string.alarm_snooze_btn, NumeralFormatter.formatDigits(mins.toString(), arabic))
+                val btn = ClockUi.pillButton(this, lbl, primary = false, p = p, iconRes = R.drawable.ic_snooze) {
+                    triggerSnooze(mins)
+                }
+                snoozeRow.addView(btn, ClockUi.lp(0, WRAP_CONTENT, 1f, start = if (idx > 0) ClockUi.dp(this, 8) else 0))
+            }
+            root.addView(snoozeRow, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
+        } else {
+            root.addView(ClockUi.label(this, getString(R.string.alarm_no_snoozes_left), p, 12.5f, bold = true, color = p.gold).apply {
                 gravity = Gravity.CENTER
                 textAlignment = View.TEXT_ALIGNMENT_CENTER
-            }, ClockUi.lp(bottom = ClockUi.dp(this, 8)))
+            }, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
         }
 
-        // Snooze pills (5m / 10m / 15m)
-        val snoozeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        listOf(5, 10, 15).forEachIndexed { idx, mins ->
-            val lbl = getString(R.string.alarm_snooze_btn, NumeralFormatter.formatDigits(mins.toString(), arabic))
-            val btn = ClockUi.pillButton(this, lbl, primary = false, p = p, iconRes = R.drawable.ic_snooze) {
-                triggerSnooze(mins)
-            }
-            snoozeRow.addView(btn, ClockUi.lp(0, WRAP_CONTENT, 1f, start = if (idx > 0) ClockUi.dp(this, 8) else 0))
-        }
-        root.addView(snoozeRow, ClockUi.lp(bottom = ClockUi.dp(this, 12)))
-
-        // Primary Dismiss Button (hidden while math/shake challenge is unsolved)
+        // Primary Dismiss Button (hidden while math/shake/memory challenge is unsolved)
         if (!hasChallenge) {
             val dismissBtn = ClockUi.pillButton(this, getString(R.string.alarm_dismiss), primary = true, p = p, iconRes = R.drawable.ic_check) {
                 AlarmRingingService.dismiss(this, alarmId)
@@ -233,9 +282,20 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
         ClockUi.applySystemBarAppearance(this, p)
         ClockUi.applyFont(root)
 
+        if (Build.VERSION.SDK_INT >= 33) {
+            val cb = OnBackInvokedCallback { /* Block back button while ringing */ }
+            backCallback = cb
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+        }
+
         val filter = IntentFilter(AlarmRingingService.ACTION_RING_STATE_CHANGED)
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(closeReceiver, filter, RECEIVER_NOT_EXPORTED)
         else registerReceiver(closeReceiver, filter)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        // Deliberately ignore back press while alarm is ringing so challenges cannot be bypassed.
     }
 
     private fun buildMathChallengeCard(p: ClockUi.Palette, arabic: Boolean, level: String): View {
@@ -244,10 +304,26 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
         }
         mathProblem = DismissChallenge.generateMath(level)
 
-        card.addView(ClockUi.label(this, getString(R.string.challenge_math_solve), p, 12.5f, bold = true, color = p.gold).apply {
-            gravity = Gravity.CENTER
-            textAlignment = View.TEXT_ALIGNMENT_CENTER
-        })
+        val headerRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        headerRow.addView(ClockUi.label(this, getString(R.string.challenge_math_solve), p, 12.5f, bold = true, color = p.gold))
+        if (mathTotalCount > 1) {
+            val progTv = ClockUi.label(
+                this,
+                getString(
+                    R.string.challenge_progress_fmt,
+                    NumeralFormatter.formatDigits((mathSolvedCount + 1).toString(), arabic),
+                    NumeralFormatter.formatDigits(mathTotalCount.toString(), arabic),
+                ),
+                p, 12f, bold = true, color = p.emerald,
+            ).apply {
+                background = ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@AlarmRingingActivity, 10))
+                setPadding(ClockUi.dp(this@AlarmRingingActivity, 8), ClockUi.dp(this@AlarmRingingActivity, 2),
+                    ClockUi.dp(this@AlarmRingingActivity, 8), ClockUi.dp(this@AlarmRingingActivity, 2))
+            }
+            mathProgressTv = progTv
+            headerRow.addView(progTv, ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = ClockUi.dp(this, 8)))
+        }
+        card.addView(headerRow)
 
         val promptTv = TextView(this).apply {
             text = DismissChallenge.formatPrompt(mathProblem!!, arabic)
@@ -319,8 +395,23 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
                             "✓" -> {
                                 val prob = mathProblem ?: return@setOnClickListener
                                 if (DismissChallenge.validateMath(prob, mathInput.toString())) {
-                                    AlarmRingingService.dismiss(this@AlarmRingingActivity, alarmId)
-                                    finish()
+                                    mathSolvedCount++
+                                    if (mathSolvedCount >= mathTotalCount) {
+                                        AlarmRingingService.dismiss(this@AlarmRingingActivity, alarmId)
+                                        finish()
+                                    } else {
+                                        mathInput.clear()
+                                        mathProblem = DismissChallenge.generateMath(level)
+                                        mathPromptTv?.text = DismissChallenge.formatPrompt(mathProblem!!, arabic)
+                                        mathProgressTv?.text = getString(
+                                            R.string.challenge_progress_fmt,
+                                            NumeralFormatter.formatDigits((mathSolvedCount + 1).toString(), arabic),
+                                            NumeralFormatter.formatDigits(mathTotalCount.toString(), arabic),
+                                        )
+                                        fbTv.visibility = View.INVISIBLE
+                                        updateMathAnswer(arabic)
+                                        vibrateTick(45L)
+                                    }
                                 } else {
                                     fbTv.text = getString(R.string.challenge_wrong_answer)
                                     fbTv.visibility = View.VISIBLE
@@ -348,6 +439,111 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
             card.addView(row, ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, top = if (rIdx > 0) ClockUi.dp(this, 6) else 0))
         }
         return card
+    }
+
+    private fun buildMemoryChallengeCard(p: ClockUi.Palette, arabic: Boolean, level: String): View {
+        val card = ClockUi.card(this, p, padDp = 16, goldBorder = true).apply {
+            gravity = Gravity.CENTER_HORIZONTAL
+        }
+        memoryCardView = card
+        val pattern = DismissChallenge.generateMemoryPattern(level)
+        memoryPattern = pattern
+        memoryStepIndex = 0
+        memoryAcceptingInput = false
+        memoryTiles.clear()
+
+        val statusTv = ClockUi.label(this, getString(R.string.challenge_memory_watch), p, 13.5f, bold = true, color = p.gold).apply {
+            gravity = Gravity.CENTER
+            textAlignment = View.TEXT_ALIGNMENT_CENTER
+        }
+        memoryStatusTv = statusTv
+        card.addView(statusTv, ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, bottom = ClockUi.dp(this, 12)))
+
+        val grid = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+        }
+        val tileSize = ClockUi.dp(this, 68)
+        val gap = ClockUi.dp(this, 10)
+        for (rowIdx in 0 until 3) {
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+            for (colIdx in 0 until 3) {
+                val tileIndex = rowIdx * 3 + colIdx
+                val tile = FrameLayout(this).apply {
+                    background = ClockUi.shape(p.surfaceAlt, ClockUi.dp(this@AlarmRingingActivity, 14), ClockUi.dp(this@AlarmRingingActivity, 1), p.ring)
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        if (!memoryAcceptingInput) return@setOnClickListener
+                        val pat = memoryPattern ?: return@setOnClickListener
+                        if (DismissChallenge.validateMemoryStep(pat, memoryStepIndex, tileIndex)) {
+                            flashMemoryTile(tileIndex, p, true, 240L)
+                            vibrateTick(35L)
+                            memoryStepIndex++
+                            if (memoryStepIndex >= pat.sequence.size) {
+                                memoryAcceptingInput = false
+                                AlarmRingingService.dismiss(this@AlarmRingingActivity, alarmId)
+                                finish()
+                            }
+                        } else {
+                            memoryAcceptingInput = false
+                            memoryStepIndex = 0
+                            vibrateTick(110L)
+                            val shift = ClockUi.dpF(this@AlarmRingingActivity, 10f)
+                            memoryCardView?.let { cv ->
+                                ObjectAnimator.ofFloat(cv, View.TRANSLATION_X, 0f, -shift, shift, -shift / 2f, shift / 2f, 0f).apply {
+                                    duration = 280L
+                                    start()
+                                }
+                            }
+                            statusTv.text = getString(R.string.challenge_wrong_answer)
+                            statusTv.setTextColor(p.red)
+                            uiHandler.postDelayed({ replayMemoryPattern(p) }, 700L)
+                        }
+                    }
+                }
+                memoryTiles.add(tile)
+                row.addView(tile, LinearLayout.LayoutParams(tileSize, tileSize).apply {
+                    marginStart = if (colIdx > 0) gap else 0
+                })
+            }
+            grid.addView(row, ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, top = if (rowIdx > 0) gap else 0))
+        }
+        card.addView(grid, ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, bottom = ClockUi.dp(this, 12)))
+
+        card.addView(ClockUi.chip(this, getString(R.string.challenge_memory_replay), p, selected = false) {
+            replayMemoryPattern(p)
+        }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { gravity = Gravity.CENTER_HORIZONTAL })
+
+        uiHandler.postDelayed({ replayMemoryPattern(p) }, 450L)
+        return card
+    }
+
+    private fun flashMemoryTile(index: Int, p: ClockUi.Palette, gold: Boolean, durationMs: Long) {
+        val tile = memoryTiles.getOrNull(index) ?: return
+        val fill = if (gold) p.gold else p.emerald
+        tile.background = ClockUi.shape(fill, ClockUi.dp(this, 14), ClockUi.dp(this, 2), Color.WHITE)
+        uiHandler.postDelayed({
+            tile.background = ClockUi.shape(p.surfaceAlt, ClockUi.dp(this, 14), ClockUi.dp(this, 1), p.ring)
+        }, durationMs)
+    }
+
+    private fun replayMemoryPattern(p: ClockUi.Palette) {
+        val pat = memoryPattern ?: return
+        memoryAcceptingInput = false
+        memoryStepIndex = 0
+        memoryStatusTv?.text = getString(R.string.challenge_memory_watch)
+        memoryStatusTv?.setTextColor(p.gold)
+        pat.sequence.forEachIndexed { i, tileIdx ->
+            uiHandler.postDelayed({
+                flashMemoryTile(tileIdx, p, gold = i == pat.sequence.lastIndex, durationMs = 400L)
+            }, (i * 550L) + 150L)
+        }
+        uiHandler.postDelayed({
+            memoryAcceptingInput = true
+            memoryStatusTv?.text = getString(R.string.challenge_memory_repeat)
+            memoryStatusTv?.setTextColor(p.emerald)
+        }, (pat.sequence.size * 550L) + 250L)
     }
 
     private fun updateMathAnswer(arabic: Boolean) {
@@ -424,6 +620,8 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
     }
 
     private fun triggerSnooze(minutes: Int) {
+        val cur = alarm
+        if (cur != null && !AlarmMath.canSnooze(cur)) return
         if (snoozeTriggered) return
         snoozeTriggered = true
         AlarmRingingService.snooze(this, alarmId, minutes)
@@ -442,9 +640,12 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN && ClockPrefs.volumeToSnooze(this)) {
-            val mins = alarm?.snoozeMinutes ?: ClockPrefs.defaultSnooze(this)
-            triggerSnooze(mins)
-            return true
+            val cur = alarm
+            if (cur == null || AlarmMath.canSnooze(cur)) {
+                val mins = cur?.snoozeMinutes ?: ClockPrefs.defaultSnooze(this)
+                triggerSnooze(mins)
+                return true
+            }
         }
         return super.onKeyDown(keyCode, event)
     }
@@ -513,6 +714,12 @@ class AlarmRingingActivity : Activity(), SensorEventListener {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacksAndMessages(null)
+        if (Build.VERSION.SDK_INT >= 33) {
+            (backCallback as? OnBackInvokedCallback)?.let {
+                runCatching { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }
+            }
+        }
         pulseAnimX?.cancel()
         pulseAnimY?.cancel()
         sensorManager?.unregisterListener(this)

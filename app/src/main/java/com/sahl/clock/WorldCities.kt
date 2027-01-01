@@ -70,6 +70,27 @@ object WorldCities {
         WorldCity("nairobi", "Nairobi", "نيروبي", "Kenya", "كينيا", "Africa/Nairobi"),
         WorldCity("lagos", "Lagos", "لاغوس", "Nigeria", "نيجيريا", "Africa/Lagos"),
         WorldCity("johannesburg", "Johannesburg", "جوهانسبرغ", "South Africa", "جنوب أفريقيا", "Africa/Johannesburg"),
+        WorldCity("jeddah", "Jeddah", "جدة", "Saudi Arabia", "السعودية", "Asia/Riyadh"),
+        WorldCity("sharjah", "Sharjah", "الشارقة", "UAE", "الإمارات", "Asia/Dubai"),
+        WorldCity("sanaa", "Sanaa", "صنعاء", "Yemen", "اليمن", "Asia/Aden"),
+        WorldCity("rabat", "Rabat", "الرباط", "Morocco", "المغرب", "Africa/Casablanca"),
+        WorldCity("ankara", "Ankara", "أنقرة", "Turkey", "تركيا", "Europe/Istanbul"),
+        WorldCity("baku", "Baku", "باكو", "Azerbaijan", "أذربيجان", "Asia/Baku"),
+        WorldCity("tashkent", "Tashkent", "طشقند", "Uzbekistan", "أوزبكستان", "Asia/Tashkent"),
+        WorldCity("zurich", "Zurich", "زيورخ", "Switzerland", "سويسرا", "Europe/Zurich"),
+        WorldCity("stockholm", "Stockholm", "ستوكهولم", "Sweden", "السويد", "Europe/Stockholm"),
+        WorldCity("vienna", "Vienna", "فيينا", "Austria", "النمسا", "Europe/Vienna"),
+        WorldCity("athens", "Athens", "أثينا", "Greece", "اليونان", "Europe/Athens"),
+        WorldCity("sanfrancisco", "San Francisco", "سان فرانسيسكو", "USA", "الولايات المتحدة", "America/Los_Angeles"),
+        WorldCity("austin", "Austin", "أوستن", "USA", "الولايات المتحدة", "America/Chicago"),
+        WorldCity("miami", "Miami", "ميامي", "USA", "الولايات المتحدة", "America/New_York"),
+        WorldCity("vancouver", "Vancouver", "فانكوفر", "Canada", "كندا", "America/Vancouver"),
+        WorldCity("saopaulo", "São Paulo", "ساو باولو", "Brazil", "البرازيل", "America/Sao_Paulo"),
+        WorldCity("buenosaires", "Buenos Aires", "بوينس آيرس", "Argentina", "الأرجنتين", "America/Argentina/Buenos_Aires"),
+        WorldCity("hongkong", "Hong Kong", "هونغ كونغ", "China", "الصين", "Asia/Hong_Kong"),
+        WorldCity("bangkok", "Bangkok", "بانكوك", "Thailand", "تايلاند", "Asia/Bangkok"),
+        WorldCity("melbourne", "Melbourne", "ملبورن", "Australia", "أستراليا", "Australia/Melbourne"),
+        WorldCity("auckland", "Auckland", "أوكلاند", "New Zealand", "نيوزيلندا", "Pacific/Auckland"),
     )
 
     private val byId = all.associateBy { it.id }
@@ -79,6 +100,12 @@ object WorldCities {
     val defaultIds: List<String> = listOf("doha", "makkah", "cairo", "london", "newyork", "tokyo")
 
     fun isDaytime(zoned: ZonedDateTime): Boolean = zoned.hour in 6..18
+
+    fun isBusinessHours(zoned: ZonedDateTime): Boolean = zoned.hour in 9..17
+
+    /** Returns -1 for yesterday, 0 for today, +1 for tomorrow relative to [localZoned]. */
+    fun dayDeltaLabel(cityZoned: ZonedDateTime, localZoned: ZonedDateTime): Int =
+        cityZoned.toLocalDate().compareTo(localZoned.toLocalDate()).coerceIn(-1, 1)
 
     /** Returns offset delta in minutes relative to [localZone] (positive = ahead, negative = behind). */
     fun offsetDeltaMinutes(cityZoneId: String, localZone: ZoneId, nowMs: Long): Int {

@@ -56,6 +56,9 @@ object AlarmMath {
             return alarm.snoozedUntilMs
         }
 
+        // Honor "skip next" by advancing the effective reference past skipUntilMs.
+        val effectiveNowMs = if (alarm.skipUntilMs > nowMs) alarm.skipUntilMs else nowMs
+
         val parsed = PrayerAnchor.parse(alarm.prayerAnchor)
         if (parsed != null) {
             val (prayer, offsetMin) = parsed
@@ -67,20 +70,21 @@ object AlarmMath {
                 prayer = prayer,
                 offsetMinutes = offsetMin,
                 repeatDays = alarm.repeatDays,
-                nowMs = nowMs,
+                nowMs = effectiveNowMs,
                 zone = zone,
                 prayerTodayMs = tToday,
                 prayerTomorrowMs = tTomorrow,
+                refTodayMs = nowMs,
             )
         }
 
-        val now = Instant.ofEpochMilli(nowMs).atZone(zone)
+        val now = Instant.ofEpochMilli(effectiveNowMs).atZone(zone)
         val today = now.toLocalDate()
         val alarmTime = LocalTime.of(alarm.hour.coerceIn(0, 23), alarm.minute.coerceIn(0, 59))
 
         if (alarm.repeatDays == 0) {
             val candidateToday = ZonedDateTime.of(today, alarmTime, zone)
-            val chosen = if (candidateToday.toInstant().toEpochMilli() > nowMs) {
+            val chosen = if (candidateToday.toInstant().toEpochMilli() > effectiveNowMs) {
                 candidateToday
             } else {
                 ZonedDateTime.of(today.plusDays(1), alarmTime, zone)
@@ -94,7 +98,7 @@ object AlarmMath {
             if ((alarm.repeatDays and bit) == 0) continue
             val candidate = ZonedDateTime.of(date, alarmTime, zone)
             val epoch = candidate.toInstant().toEpochMilli()
-            if (epoch > nowMs) return epoch
+            if (epoch > effectiveNowMs) return epoch
         }
         return null
     }
@@ -107,16 +111,17 @@ object AlarmMath {
         zone: ZoneId,
         prayerTodayMs: Long,
         prayerTomorrowMs: Long,
+        refTodayMs: Long = nowMs,
     ): Long {
         val offsetMs = offsetMinutes.coerceIn(PrayerAnchor.MIN_OFFSET, PrayerAnchor.MAX_OFFSET) * 60_000L
-        val nowDate = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+        val refDate = Instant.ofEpochMilli(refTodayMs).atZone(zone).toLocalDate()
 
-        val todayBase = if (prayerTodayMs > 0L) prayerTodayMs else defaultPrayerEpoch(prayer, nowDate, zone)
-        val tomorrowBase = if (prayerTomorrowMs > 0L) prayerTomorrowMs else defaultPrayerEpoch(prayer, nowDate.plusDays(1), zone)
+        val todayBase = if (prayerTodayMs > 0L) prayerTodayMs else defaultPrayerEpoch(prayer, refDate, zone)
+        val tomorrowBase = if (prayerTomorrowMs > 0L) prayerTomorrowMs else defaultPrayerEpoch(prayer, refDate.plusDays(1), zone)
 
         val candidates = mutableListOf<Long>()
         val todayTarget = todayBase + offsetMs
-        if (todayTarget > nowMs && (repeatDays == 0 || (repeatDays and dayBit(nowDate.dayOfWeek)) != 0)) {
+        if (todayTarget > nowMs && (repeatDays == 0 || (repeatDays and dayBit(refDate.dayOfWeek)) != 0)) {
             candidates += todayTarget
         }
         if (repeatDays == 0) {
@@ -125,7 +130,7 @@ object AlarmMath {
         } else {
             val timeOfTomorrow = Instant.ofEpochMilli(tomorrowBase).atZone(zone).toLocalTime()
             for (offsetDays in 1..7) {
-                val d = nowDate.plusDays(offsetDays.toLong())
+                val d = refDate.plusDays(offsetDays.toLong())
                 if ((repeatDays and dayBit(d.dayOfWeek)) == 0) continue
                 val base = if (offsetDays == 1) tomorrowBase else ZonedDateTime.of(d, timeOfTomorrow, zone).toInstant().toEpochMilli()
                 val target = base + offsetMs
@@ -137,6 +142,13 @@ object AlarmMath {
         }
         return candidates.minOrNull() ?: (tomorrowBase + offsetMs)
     }
+
+    /** Returns true if the alarm is still allowed to be snoozed based on maxSnoozes & snoozeCount. */
+    fun canSnooze(alarm: AlarmItem): Boolean =
+        alarm.maxSnoozes == 0 || (alarm.maxSnoozes > 0 && alarm.snoozeCount < alarm.maxSnoozes)
+
+    /** Returns true if the alarm is currently skipping its next scheduled occurrence. */
+    fun isSkippingNext(alarm: AlarmItem, nowMs: Long): Boolean = alarm.skipUntilMs > nowMs
 
     fun defaultPrayerEpoch(prayer: String, date: LocalDate, zone: ZoneId): Long {
         val (h, m) = DEFAULT_PRAYER_TIMES[prayer.uppercase()] ?: (DEFAULT_FAJR_HOUR to DEFAULT_FAJR_MINUTE)

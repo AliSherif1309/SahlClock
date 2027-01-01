@@ -130,4 +130,56 @@ class AlarmMathTest {
         assertEquals("ISHA:60", ishaClamped.prayerAnchor)
         assertEquals(ms("2026-06-01", "20:50"), AlarmMath.nextTriggerMillis(ishaClamped, ms("2026-06-01", "12:00"), zone, prayerTodayMap = todayMap))
     }
+
+    @Test
+    fun skipUntilAdvancesNormalAndPrayerAlarms() {
+        val now = ms("2026-06-01", "06:00") // Monday
+        val todayAlarmMs = ms("2026-06-01", "07:00")
+        val daily = AlarmItem(id = 30, hour = 7, minute = 0, repeatDays = AlarmItem.ALL_DAYS, skipUntilMs = todayAlarmMs)
+        assertEquals(true, AlarmMath.isSkippingNext(daily, now))
+        assertEquals(false, AlarmMath.isSkippingNext(daily, todayAlarmMs + 1_000L))
+        assertEquals(ms("2026-06-02", "07:00"), AlarmMath.nextTriggerMillis(daily, now, zone))
+
+        val fajrToday = ms("2026-06-01", "04:40")
+        val fajrTomorrow = ms("2026-06-02", "04:41")
+        val fajrAlarm = AlarmItem(id = 31, hour = 0, minute = 0, prayerAnchor = "FAJR:0", repeatDays = AlarmItem.ALL_DAYS, skipUntilMs = fajrToday)
+        assertEquals(
+            fajrTomorrow,
+            AlarmMath.nextTriggerMillis(fajrAlarm, ms("2026-06-01", "03:00"), zone, fajrTodayMs = fajrToday, fajrTomorrowMs = fajrTomorrow),
+        )
+    }
+
+    @Test
+    fun canSnoozeEnforcesMaxSnoozes() {
+        assertEquals(true, AlarmMath.canSnooze(AlarmItem(id = 1, hour = 7, minute = 0, maxSnoozes = 0, snoozeCount = 5)))
+        assertEquals(false, AlarmMath.canSnooze(AlarmItem(id = 1, hour = 7, minute = 0, maxSnoozes = -1, snoozeCount = 0)))
+        assertEquals(true, AlarmMath.canSnooze(AlarmItem(id = 1, hour = 7, minute = 0, maxSnoozes = 1, snoozeCount = 0)))
+        assertEquals(false, AlarmMath.canSnooze(AlarmItem(id = 1, hour = 7, minute = 0, maxSnoozes = 1, snoozeCount = 1)))
+        assertEquals(true, AlarmMath.canSnooze(AlarmItem(id = 1, hour = 7, minute = 0, maxSnoozes = 2, snoozeCount = 1)))
+        assertEquals(false, AlarmMath.canSnooze(AlarmItem(id = 1, hour = 7, minute = 0, maxSnoozes = 2, snoozeCount = 2)))
+    }
+
+    @Test
+    fun alarmItemJsonRoundTripIncludesNewFields() {
+        val orig = AlarmItem(
+            id = 99L,
+            hour = 6,
+            minute = 15,
+            repeatDays = AlarmItem.ALL_DAYS,
+            label = "Fajr",
+            challengeType = AlarmItem.CHALLENGE_MEMORY,
+            challengeLevel = AlarmItem.LEVEL_MEDIUM,
+            maxSnoozes = 2,
+            snoozeCount = 1,
+            skipUntilMs = 1_700_000_000_000L,
+            challengeCount = 3,
+        )
+        val restored = AlarmItem.fromJson(orig.toJson())
+        assertEquals(orig.challengeType, restored.challengeType)
+        assertEquals(orig.hasChallenge(), true)
+        assertEquals(orig.maxSnoozes, restored.maxSnoozes)
+        assertEquals(orig.snoozeCount, restored.snoozeCount)
+        assertEquals(orig.skipUntilMs, restored.skipUntilMs)
+        assertEquals(orig.challengeCount, restored.challengeCount)
+    }
 }

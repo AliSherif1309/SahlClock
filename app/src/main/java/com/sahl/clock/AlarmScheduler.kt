@@ -16,6 +16,7 @@ object AlarmScheduler {
     const val ACTION_SNOOZE_ALARM = "com.sahl.clock.ACTION_SNOOZE_ALARM"
     const val ACTION_FIRE_TIMER = "com.sahl.clock.ACTION_FIRE_TIMER"
     const val ACTION_BEDTIME_REMINDER = "com.sahl.clock.ACTION_BEDTIME_REMINDER"
+    const val ACTION_FIRE_POMODORO = "com.sahl.clock.ACTION_FIRE_POMODORO"
 
     const val EXTRA_ALARM_ID = "alarm_id"
     const val EXTRA_SNOOZE_MIN = "snooze_min"
@@ -23,6 +24,7 @@ object AlarmScheduler {
 
     private const val RC_TIMER_BASE = 20_000
     private const val RC_BEDTIME = 30_001
+    private const val RC_POMODORO = 30_002
 
     fun alarmRequestCode(alarmId: Long): Int = ((alarmId and 0x3FFF) + 1000).toInt()
     fun timerRequestCode(timerId: Long): Int = RC_TIMER_BASE + (timerId and 0x3FFF).toInt()
@@ -180,6 +182,37 @@ object AlarmScheduler {
             if (t.running && t.endEpochMs > now) scheduleTimer(ctx, t)
             else cancelTimer(ctx, t.id)
         }
+    }
+
+    // ------------------------------------------------------------------ Pomodoro completion
+
+    private fun pomodoroPendingIntent(ctx: Context): PendingIntent {
+        val intent = Intent(ctx, AlarmReceiver::class.java).apply {
+            action = ACTION_FIRE_POMODORO
+        }
+        return PendingIntent.getBroadcast(
+            ctx,
+            RC_POMODORO,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
+
+    fun schedulePomodoro(ctx: Context, state: PomodoroState) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val pi = pomodoroPendingIntent(ctx)
+        if (!state.running || state.endEpochMs <= System.currentTimeMillis()) {
+            am.cancel(pi)
+            return
+        }
+        runCatching {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, state.endEpochMs, pi)
+        }
+    }
+
+    fun cancelPomodoro(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        am.cancel(pomodoroPendingIntent(ctx))
     }
 
     fun canScheduleExact(ctx: Context): Boolean {

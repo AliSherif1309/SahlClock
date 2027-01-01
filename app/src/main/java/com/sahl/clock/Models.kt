@@ -55,7 +55,7 @@ data class AlarmItem(
     val prayerAnchor: String = "",
     /** Non-zero when actively snoozed to a specific epoch millisecond. */
     val snoozedUntilMs: Long = 0L,
-    /** Smart dismiss challenge: "none" | "math" | "shake". */
+    /** Smart dismiss challenge: "none" | "math" | "shake" | "memory". */
     val challengeType: String = CHALLENGE_NONE,
     /** Math challenge difficulty: "easy" | "medium". */
     val challengeLevel: String = LEVEL_EASY,
@@ -63,6 +63,14 @@ data class AlarmItem(
     val shakeTarget: Int = 10,
     /** Optional custom ringtone URI string (empty = system/app default). */
     val ringtoneUri: String = "",
+    /** Max snoozes allowed: 0 = unlimited, -1 = no snooze, 1/2/3 = max count. */
+    val maxSnoozes: Int = 0,
+    /** Number of snoozes used for the current ringing cycle. */
+    val snoozeCount: Int = 0,
+    /** When > nowMs, skips any scheduled occurrence at or before this timestamp. */
+    val skipUntilMs: Long = 0L,
+    /** Number of math problems required to dismiss (1..3). */
+    val challengeCount: Int = 1,
 ) {
     val isPrayerLinked: Boolean get() = PrayerAnchor.parse(prayerAnchor) != null
 
@@ -70,7 +78,8 @@ data class AlarmItem(
 
     fun prayerOffsetMinutes(): Int = PrayerAnchor.parse(prayerAnchor)?.second ?: 0
 
-    fun hasChallenge(): Boolean = challengeType == CHALLENGE_MATH || challengeType == CHALLENGE_SHAKE
+    fun hasChallenge(): Boolean =
+        challengeType == CHALLENGE_MATH || challengeType == CHALLENGE_SHAKE || challengeType == CHALLENGE_MEMORY
 
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -88,6 +97,10 @@ data class AlarmItem(
         put("challengeLevel", challengeLevel)
         put("shakeTarget", shakeTarget)
         put("ringtoneUri", ringtoneUri)
+        put("maxSnoozes", maxSnoozes)
+        put("snoozeCount", snoozeCount)
+        put("skipUntilMs", skipUntilMs)
+        put("challengeCount", challengeCount)
     }
 
     companion object {
@@ -105,6 +118,7 @@ data class AlarmItem(
         const val CHALLENGE_NONE = "none"
         const val CHALLENGE_MATH = "math"
         const val CHALLENGE_SHAKE = "shake"
+        const val CHALLENGE_MEMORY = "memory"
 
         const val LEVEL_EASY = "easy"
         const val LEVEL_MEDIUM = "medium"
@@ -122,13 +136,17 @@ data class AlarmItem(
             prayerAnchor = o.optString("prayerAnchor", ""),
             snoozedUntilMs = o.optLong("snoozedUntilMs", 0L),
             challengeType = o.optString("challengeType", CHALLENGE_NONE).takeIf {
-                it == CHALLENGE_MATH || it == CHALLENGE_SHAKE
+                it == CHALLENGE_MATH || it == CHALLENGE_SHAKE || it == CHALLENGE_MEMORY
             } ?: CHALLENGE_NONE,
             challengeLevel = o.optString("challengeLevel", LEVEL_EASY).takeIf {
                 it == LEVEL_MEDIUM
             } ?: LEVEL_EASY,
             shakeTarget = o.optInt("shakeTarget", 10).coerceIn(5, 15),
             ringtoneUri = o.optString("ringtoneUri", ""),
+            maxSnoozes = o.optInt("maxSnoozes", 0).takeIf { it in listOf(-1, 0, 1, 2, 3) } ?: 0,
+            snoozeCount = o.optInt("snoozeCount", 0).coerceAtLeast(0),
+            skipUntilMs = o.optLong("skipUntilMs", 0L).coerceAtLeast(0L),
+            challengeCount = o.optInt("challengeCount", 1).coerceIn(1, 3),
         )
     }
 }
@@ -191,6 +209,7 @@ data class TimerItem(
     val running: Boolean = false,
     val finished: Boolean = false,
     val createdAtMs: Long = 0L,
+    val finishedAtEpochMs: Long = 0L,
 ) {
     fun toJson(): JSONObject = JSONObject().apply {
         put("id", id)
@@ -201,6 +220,7 @@ data class TimerItem(
         put("running", running)
         put("finished", finished)
         put("createdAtMs", createdAtMs)
+        put("finishedAtEpochMs", finishedAtEpochMs)
     }
 
     companion object {
@@ -213,6 +233,7 @@ data class TimerItem(
             running = o.optBoolean("running", false),
             finished = o.optBoolean("finished", false),
             createdAtMs = o.optLong("createdAtMs", 0L),
+            finishedAtEpochMs = o.optLong("finishedAtEpochMs", 0L).coerceAtLeast(0L),
         )
     }
 }

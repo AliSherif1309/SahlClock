@@ -23,7 +23,30 @@ object DismissChallenge {
         val prompt: String,
     )
 
+    data class MemoryPattern(
+        val gridSize: Int = 9,
+        val sequence: List<Int>,
+    )
+
     fun clampShakeTarget(target: Int): Int = target.coerceIn(SHAKE_MIN, SHAKE_MAX)
+
+    fun clampChallengeCount(count: Int): Int = count.coerceIn(1, 3)
+
+    /** Generates a distinct sequence of tile indices in 0..8 (4 tiles for Easy, 5 for Medium). */
+    fun generateMemoryPattern(level: String, random: Random = Random.Default): MemoryPattern {
+        val count = if (level == AlarmItem.LEVEL_MEDIUM) 5 else 4
+        val pool = (0 until 9).toMutableList()
+        val seq = buildList {
+            repeat(count) {
+                val idx = random.nextInt(pool.size)
+                add(pool.removeAt(idx))
+            }
+        }
+        return MemoryPattern(gridSize = 9, sequence = seq)
+    }
+
+    fun validateMemoryStep(pattern: MemoryPattern, stepIndex: Int, tileIndex: Int): Boolean =
+        pattern.sequence.getOrNull(stepIndex) == tileIndex
 
     fun generateMath(level: String, random: Random = Random.Default): MathProblem {
         return if (level == AlarmItem.LEVEL_MEDIUM) {
