@@ -22,6 +22,16 @@ class AlarmReceiver : BroadcastReceiver() {
                     putExtra(AlarmScheduler.EXTRA_ALARM_ID, alarmId)
                 }
                 context.startForegroundService(svc)
+                // Recompute & reschedule all prayer-anchored alarms cleanly when an alarm fires.
+                val pending = goAsync()
+                val appCtx = context.applicationContext
+                Thread {
+                    try {
+                        AlarmScheduler.rescheduleAllAlarms(appCtx, refreshFajr = true)
+                    } finally {
+                        pending.finish()
+                    }
+                }.start()
             }
 
             AlarmScheduler.ACTION_DISMISS_ALARM -> {

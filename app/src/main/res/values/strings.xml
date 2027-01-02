@@ -322,4 +322,20 @@
     <string name="nightstand_color_amber">Amber</string>
     <string name="nightstand_brightness_pct">%1$s%%</string>
     <string name="nightstand_next_prayer">%1$s · %2$s</string>
+
+    <!-- v0.4 Prayer-Relative Smart Alarms -->
+    <string name="prayer_preset_tahajjud">Tahajjud</string>
+    <string name="prayer_preset_suhoor">Pre-Fajr / Suhoor</string>
+    <string name="prayer_preset_fajr">Fajr</string>
+    <string name="prayer_preset_duha">Duha</string>
+    <string name="prayer_before_fmt">%1$sm before %2$s</string>
+    <string name="prayer_after_fmt">%1$sm after %2$s</string>
+    <string name="prayer_at_fmt">At %1$s</string>
+    <string name="prayer_dir_before">Before</string>
+    <string name="prayer_dir_at">At time</string>
+    <string name="prayer_dir_after">After</string>
+    <string name="prayer_offset_label">Offset (5m steps)</string>
+    <string name="prayer_presets_label">Islamic quick presets</string>
+    <string name="prayer_preview_today">Today</string>
+    <string name="prayer_preview_tomorrow">Tomorrow</string>
 </resources>
