@@ -249,6 +249,12 @@ class AlarmRingingService : Service() {
         val updated = alarms.firstOrNull { it.id == alarmId }
         if (updated != null && updated.enabled) AlarmScheduler.scheduleAlarm(this, updated)
         else AlarmScheduler.cancelAlarm(this, alarmId)
+        if (updated?.isPrayerLinked == true) {
+            val appCtx = applicationContext
+            Thread {
+                AlarmScheduler.rescheduleAllAlarms(appCtx, refreshFajr = true)
+            }.start()
+        }
         ClockWidgetProvider.updateAll(this)
         sendBroadcast(Intent(ACTION_RING_STATE_CHANGED).setPackage(packageName))
     }

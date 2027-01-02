@@ -15,6 +15,8 @@ object AdhanUnionClient {
     const val PKG_SAHL_ADHAN = "com.sahl.adhan"
     const val PRAYER_STATE_URI = "content://com.sahl.adhan.union/prayer_state"
     const val PRAYERS_URI = "content://com.sahl.adhan.union/prayers"
+    const val ACTION_PRAYER_STATE_CHANGED = "com.sahl.adhan.action.PRAYER_STATE_CHANGED"
+    const val ACTION_PRAYERS_UPDATED = "com.sahl.clock.ACTION_PRAYERS_UPDATED"
 
     data class FajrInfo(
         val todayMs: Long,

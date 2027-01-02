@@ -123,6 +123,10 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 AlarmRingingService.ACTION_RING_STATE_CHANGED -> if (currentTab == TAB_ALARMS) renderTab()
+                AdhanUnionClient.ACTION_PRAYERS_UPDATED -> {
+                    fajrInfo = ClockPrefs.cachedPrayerInfo(this@MainActivity)
+                    if (currentTab == TAB_ALARMS) renderTab()
+                }
                 TimerService.ACTION_TIMERS_CHANGED -> if (currentTab == TAB_TIMER) renderTab()
                 StopwatchService.ACTION_SW_CHANGED -> if (currentTab == TAB_STOPWATCH) renderTab()
             }
@@ -264,6 +268,7 @@ class MainActivity : Activity() {
         }
         val filter = IntentFilter().apply {
             addAction(AlarmRingingService.ACTION_RING_STATE_CHANGED)
+            addAction(AdhanUnionClient.ACTION_PRAYERS_UPDATED)
             addAction(TimerService.ACTION_TIMERS_CHANGED)
             addAction(StopwatchService.ACTION_SW_CHANGED)
         }
@@ -717,10 +722,10 @@ class MainActivity : Activity() {
         val presetScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
         val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         val smartOptions = listOf(
-            "FAJR:-30" to getString(R.string.prayer_fajr_m30),
-            "FAJR:-15" to getString(R.string.prayer_fajr_m15),
-            "FAJR:0" to getString(R.string.prayer_fajr_at),
-            "SUNRISE:0" to getString(R.string.prayer_name_sunrise),
+            "FAJR:-45" to getString(R.string.prayer_preset_tahajjud),
+            "FAJR:-25" to getString(R.string.prayer_preset_suhoor),
+            "FAJR:0" to getString(R.string.prayer_preset_fajr),
+            "SUNRISE:20" to getString(R.string.prayer_preset_duha),
             "DHUHR:0" to getString(R.string.prayer_name_dhuhr),
             "ASR:0" to getString(R.string.prayer_name_asr),
             "MAGHRIB:0" to getString(R.string.prayer_name_maghrib),
@@ -780,12 +785,11 @@ class MainActivity : Activity() {
             metaRow.addView(ClockUi.label(this, metaText, p, 13f, color = p.muted), ClockUi.lp(0, WRAP_CONTENT, 1f))
 
             if (alarm.isPrayerLinked) {
-                val pName = prayerDisplayName(alarm.prayerName())
-                val off = alarm.prayerOffsetMinutes()
-                val badgeTxt = if (off == 0) pName
-                else "$pName ${NumeralFormatter.formatDigits(AlarmMath.formatOffsetSigned(off), arabic)}m"
-                metaRow.addView(ClockUi.label(this, badgeTxt, p, 11f, bold = true, color = p.emerald).apply {
-                    background = ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@MainActivity, 10))
+                val rel = prayerRelativeLabel(alarm.prayerName(), alarm.prayerOffsetMinutes(), arabic)
+                val resolvedClock = if (periodStr.isNotEmpty()) "$timeStr $periodStr" else timeStr
+                val badgeTxt = "$rel · $resolvedClock"
+                metaRow.addView(ClockUi.label(this, badgeTxt, p, 11f, bold = true, color = p.gold).apply {
+                    background = ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@MainActivity, 10), ClockUi.dp(this@MainActivity, 1), p.gold)
                     setPadding(ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2),
                         ClockUi.dp(this@MainActivity, 8), ClockUi.dp(this@MainActivity, 2))
                 })
@@ -950,6 +954,23 @@ class MainActivity : Activity() {
         PrayerAnchor.MAGHRIB -> getString(R.string.prayer_name_maghrib)
         PrayerAnchor.ISHA -> getString(R.string.prayer_name_isha)
         else -> getString(R.string.prayer_name_fajr)
+    }
+
+    private fun prayerRelativeLabel(prayer: String?, offsetMinutes: Int, arabic: Boolean): String {
+        val pName = prayerDisplayName(prayer)
+        return when {
+            offsetMinutes < 0 -> getString(
+                R.string.prayer_before_fmt,
+                NumeralFormatter.formatDigits((-offsetMinutes).toString(), arabic),
+                pName,
+            )
+            offsetMinutes > 0 -> getString(
+                R.string.prayer_after_fmt,
+                NumeralFormatter.formatDigits(offsetMinutes.toString(), arabic),
+                pName,
+            )
+            else -> getString(R.string.prayer_at_fmt, pName)
+        }
     }
 
     private fun buildBedtimeCard(p: ClockUi.Palette, arabic: Boolean, is24: Boolean): View {
@@ -1401,49 +1422,171 @@ class MainActivity : Activity() {
                 modeContainer.addView(timeWrap)
             } else {
                 val pCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                val pChipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
-                val pChipsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-                val previewTv = ClockUi.label(this, "", p, 14f, bold = true, color = p.emerald).apply {
+                val previewTv = ClockUi.label(this, "", p, 14f, bold = true, color = p.gold).apply {
                     gravity = Gravity.CENTER
                     textAlignment = View.TEXT_ALIGNMENT_CENTER
+                    background = ClockUi.shape(p.emeraldSoft, ClockUi.dp(this@MainActivity, 12), ClockUi.dp(this@MainActivity, 1), p.gold)
+                    setPadding(ClockUi.dp(this@MainActivity, 12), ClockUi.dp(this@MainActivity, 8),
+                        ClockUi.dp(this@MainActivity, 12), ClockUi.dp(this@MainActivity, 8))
                 }
+                val presetScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+                val presetRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val pChipsScroll = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false }
+                val pChipsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val dirRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+                val offsetStepRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+                val sliderHost = FrameLayout(this)
+
                 fun updatePrayerPreview() {
+                    val nowMs = System.currentTimeMillis()
+                    val zone = ZoneId.systemDefault()
                     val anchor = PrayerAnchor.format(selectedPrayer, prayerOffset)
                     val draft = AlarmItem(id = 0L, hour = 5, minute = 0, prayerAnchor = anchor, repeatDays = repeatDays)
-                    val (dh, dm) = AlarmMath.displayHourMinute(
-                        draft, ZoneId.systemDefault(),
-                        fajrInfo.todayMs, fajrInfo.tomorrowMs,
+                    val triggerMs = AlarmMath.nextTriggerMillis(
+                        alarm = draft.copy(enabled = true, snoozedUntilMs = 0L),
+                        nowMs = nowMs,
+                        zone = zone,
+                        fajrTodayMs = fajrInfo.todayMs,
+                        fajrTomorrowMs = fajrInfo.tomorrowMs,
                         prayerTodayMap = fajrInfo.todayByPrayer,
                         prayerTomorrowMap = fajrInfo.tomorrowByPrayer,
                     )
+                    val (dh, dm, dayHint) = if (triggerMs != null) {
+                        val z = Instant.ofEpochMilli(triggerMs).atZone(zone)
+                        val todayDate = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
+                        val hint = if (z.toLocalDate() == todayDate) getString(R.string.prayer_preview_today)
+                        else getString(R.string.prayer_preview_tomorrow)
+                        Triple(z.hour, z.minute, hint)
+                    } else {
+                        Triple(5, 0, getString(R.string.prayer_preview_today))
+                    }
                     val (t, ap) = NumeralFormatter.formatClock(dh, dm, is24, arabic, getString(R.string.am), getString(R.string.pm))
-                    val offTxt = if (prayerOffset == 0) getString(R.string.prayer_at_time)
-                    else getString(R.string.prayer_offset_min, NumeralFormatter.formatDigits(AlarmMath.formatOffsetSigned(prayerOffset), arabic))
-                    previewTv.text = "${prayerDisplayName(selectedPrayer)} ($offTxt) → ${if (ap.isNotEmpty()) "$t $ap" else t}"
+                    val timeStr = if (ap.isNotEmpty()) "$t $ap" else t
+                    val rel = prayerRelativeLabel(selectedPrayer, prayerOffset, arabic)
+                    previewTv.text = "$rel · $timeStr ($dayHint)"
                 }
-                fun rebuildPrayerChips() {
+
+                lateinit var rebuildAllPrayerControls: () -> Unit
+
+                val quickPresets = listOf(
+                    Triple(PrayerAnchor.FAJR, -45, getString(R.string.prayer_preset_tahajjud)),
+                    Triple(PrayerAnchor.FAJR, -25, getString(R.string.prayer_preset_suhoor)),
+                    Triple(PrayerAnchor.FAJR, 0, getString(R.string.prayer_preset_fajr)),
+                    Triple(PrayerAnchor.SUNRISE, 20, getString(R.string.prayer_preset_duha)),
+                )
+
+                fun rebuildSlider() {
+                    sliderHost.removeAllViews()
+                    val clampedSteps = (prayerOffset.coerceIn(-120, 120) / 5)
+                    sliderHost.addView(ClockUi.SahlSlider(this, p, -24, 24, clampedSteps) { step ->
+                        prayerOffset = step * 5
+                        updatePrayerPreview()
+                        rebuildAllPrayerControls()
+                    })
+                    ClockUi.applyFont(sliderHost)
+                }
+
+                rebuildAllPrayerControls = {
+                    presetRow.removeAllViews()
+                    quickPresets.forEachIndexed { idx, (pr, off, lbl) ->
+                        val active = selectedPrayer == pr && prayerOffset == off
+                        val offFmt = if (off == 0) "" else " (${NumeralFormatter.formatDigits(AlarmMath.formatOffsetSigned(off), arabic)}m)"
+                        presetRow.addView(
+                            ClockUi.chip(this, "$lbl$offFmt", p, selected = active, iconRes = R.drawable.ic_mosque) {
+                                ClockUi.tickHaptic(presetRow)
+                                selectedPrayer = pr
+                                prayerOffset = off
+                                rebuildSlider()
+                                rebuildAllPrayerControls()
+                            },
+                            ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = if (idx > 0) ClockUi.dp(this, 6) else 0),
+                        )
+                    }
+
                     pChipsRow.removeAllViews()
                     PrayerAnchor.ALL_PRAYERS.forEachIndexed { idx, pr ->
                         pChipsRow.addView(
                             ClockUi.chip(this, prayerDisplayName(pr), p, selected = selectedPrayer == pr) {
                                 selectedPrayer = pr
-                                rebuildPrayerChips()
-                                updatePrayerPreview()
+                                rebuildAllPrayerControls()
                             },
                             ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = if (idx > 0) ClockUi.dp(this, 6) else 0),
                         )
                     }
+
+                    dirRow.removeAllViews()
+                    dirRow.addView(ClockUi.chip(this, getString(R.string.prayer_dir_before), p, selected = prayerOffset < 0) {
+                        if (prayerOffset >= 0) prayerOffset = if (prayerOffset == 0) -25 else -prayerOffset
+                        rebuildSlider()
+                        rebuildAllPrayerControls()
+                    }, ClockUi.lp(0, WRAP_CONTENT, 1f))
+                    dirRow.addView(ClockUi.chip(this, getString(R.string.prayer_dir_at), p, selected = prayerOffset == 0) {
+                        prayerOffset = 0
+                        rebuildSlider()
+                        rebuildAllPrayerControls()
+                    }, ClockUi.lp(0, WRAP_CONTENT, 1f, start = ClockUi.dp(this, 6)))
+                    dirRow.addView(ClockUi.chip(this, getString(R.string.prayer_dir_after), p, selected = prayerOffset > 0) {
+                        if (prayerOffset <= 0) prayerOffset = if (prayerOffset == 0) 20 else -prayerOffset
+                        rebuildSlider()
+                        rebuildAllPrayerControls()
+                    }, ClockUi.lp(0, WRAP_CONTENT, 1f, start = ClockUi.dp(this, 6)))
+
+                    offsetStepRow.removeAllViews()
+                    offsetStepRow.addView(ClockUi.chip(this, NumeralFormatter.formatDigits("-15m", arabic), p) {
+                        prayerOffset = (prayerOffset - 15).coerceIn(-120, 120)
+                        rebuildSlider(); rebuildAllPrayerControls()
+                    })
+                    offsetStepRow.addView(ClockUi.chip(this, NumeralFormatter.formatDigits("-5m", arabic), p) {
+                        prayerOffset = (prayerOffset - 5).coerceIn(-120, 120)
+                        rebuildSlider(); rebuildAllPrayerControls()
+                    }, ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = ClockUi.dp(this, 6)))
+                    offsetStepRow.addView(
+                        ClockUi.label(
+                            this,
+                            NumeralFormatter.formatDigits("${AlarmMath.formatOffsetSigned(prayerOffset)}m", arabic),
+                            p, 14f, bold = true, color = p.ink,
+                        ).apply {
+                            setPadding(ClockUi.dp(this@MainActivity, 10), 0, ClockUi.dp(this@MainActivity, 10), 0)
+                        }
+                    )
+                    offsetStepRow.addView(ClockUi.chip(this, NumeralFormatter.formatDigits("+5m", arabic), p) {
+                        prayerOffset = (prayerOffset + 5).coerceIn(-120, 120)
+                        rebuildSlider(); rebuildAllPrayerControls()
+                    })
+                    offsetStepRow.addView(ClockUi.chip(this, NumeralFormatter.formatDigits("+15m", arabic), p) {
+                        prayerOffset = (prayerOffset + 15).coerceIn(-120, 120)
+                        rebuildSlider(); rebuildAllPrayerControls()
+                    }, ClockUi.lp(WRAP_CONTENT, WRAP_CONTENT, start = ClockUi.dp(this, 6)))
+
+                    updatePrayerPreview()
+                    ClockUi.applyFont(presetRow)
                     ClockUi.applyFont(pChipsRow)
+                    ClockUi.applyFont(dirRow)
+                    ClockUi.applyFont(offsetStepRow)
                 }
-                rebuildPrayerChips()
+
+                // 1-Tap Islamic Quick Presets
+                pCol.addView(ClockUi.label(this, getString(R.string.prayer_presets_label), p, 12f, bold = true, color = p.gold),
+                    ClockUi.lp(bottom = ClockUi.dp(this, 6)))
+                presetScroll.addView(presetRow)
+                pCol.addView(presetScroll, ClockUi.lp(bottom = ClockUi.dp(this, 10)))
+
+                // Prayer selector
                 pChipsScroll.addView(pChipsRow)
                 pCol.addView(pChipsScroll, ClockUi.lp(bottom = ClockUi.dp(this, 10)))
-                pCol.addView(previewTv, ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, bottom = ClockUi.dp(this, 6)))
-                pCol.addView(ClockUi.SahlSlider(this, p, PrayerAnchor.MIN_OFFSET, PrayerAnchor.MAX_OFFSET, prayerOffset) { v ->
-                    prayerOffset = v
-                    updatePrayerPreview()
-                }, ClockUi.lp(bottom = ClockUi.dp(this, 4)))
-                updatePrayerPreview()
+
+                // Before / At / After + 5-min step selector (-120..+120)
+                pCol.addView(ClockUi.label(this, getString(R.string.prayer_offset_label), p, 12f, bold = true, color = p.emerald),
+                    ClockUi.lp(bottom = ClockUi.dp(this, 6)))
+                pCol.addView(dirRow, ClockUi.lp(bottom = ClockUi.dp(this, 8)))
+                pCol.addView(offsetStepRow, ClockUi.lp(bottom = ClockUi.dp(this, 6)))
+                pCol.addView(sliderHost, ClockUi.lp(bottom = ClockUi.dp(this, 10)))
+
+                // Live resolved time preview
+                pCol.addView(previewTv, ClockUi.lp(MATCH_PARENT, WRAP_CONTENT, bottom = ClockUi.dp(this, 4)))
+
+                rebuildSlider()
+                rebuildAllPrayerControls()
                 modeContainer.addView(pCol)
             }
             ClockUi.applyFont(modeRow)

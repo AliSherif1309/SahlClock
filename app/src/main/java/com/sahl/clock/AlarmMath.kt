@@ -124,15 +124,30 @@ object AlarmMath {
         if (todayTarget > nowMs && (repeatDays == 0 || (repeatDays and dayBit(refDate.dayOfWeek)) != 0)) {
             candidates += todayTarget
         }
+        val timeOfTomorrow = Instant.ofEpochMilli(tomorrowBase).atZone(zone).toLocalTime()
         if (repeatDays == 0) {
             val tomorrowTarget = tomorrowBase + offsetMs
-            if (tomorrowTarget > nowMs) candidates += tomorrowTarget
+            if (tomorrowTarget > nowMs) {
+                candidates += tomorrowTarget
+            } else {
+                // Edge case: negative offset crosses midnight (e.g. 00:15 - 30m = 23:45 prev day)
+                // and today's 23:45 has already passed -> roll forward by another day.
+                for (offsetDays in 2..3) {
+                    val base = ZonedDateTime.of(refDate.plusDays(offsetDays.toLong()), timeOfTomorrow, zone)
+                        .toInstant().toEpochMilli()
+                    val target = base + offsetMs
+                    if (target > nowMs) {
+                        candidates += target
+                        break
+                    }
+                }
+            }
         } else {
-            val timeOfTomorrow = Instant.ofEpochMilli(tomorrowBase).atZone(zone).toLocalTime()
-            for (offsetDays in 1..7) {
+            for (offsetDays in 1..8) {
                 val d = refDate.plusDays(offsetDays.toLong())
                 if ((repeatDays and dayBit(d.dayOfWeek)) == 0) continue
-                val base = if (offsetDays == 1) tomorrowBase else ZonedDateTime.of(d, timeOfTomorrow, zone).toInstant().toEpochMilli()
+                val base = if (offsetDays == 1) tomorrowBase
+                else ZonedDateTime.of(d, timeOfTomorrow, zone).toInstant().toEpochMilli()
                 val target = base + offsetMs
                 if (target > nowMs) {
                     candidates += target

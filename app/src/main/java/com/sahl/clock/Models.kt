@@ -18,8 +18,8 @@ object PrayerAnchor {
     const val MAGHRIB = "MAGHRIB"
     const val ISHA = "ISHA"
 
-    const val MIN_OFFSET = -60
-    const val MAX_OFFSET = 60
+    const val MIN_OFFSET = -180
+    const val MAX_OFFSET = 180
 
     val ALL_PRAYERS = listOf(FAJR, SUNRISE, DHUHR, ASR, MAGHRIB, ISHA)
 

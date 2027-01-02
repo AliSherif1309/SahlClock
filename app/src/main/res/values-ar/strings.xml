@@ -322,4 +322,20 @@
     <string name="nightstand_color_amber">كهرماني</string>
     <string name="nightstand_brightness_pct">%1$s%%</string>
     <string name="nightstand_next_prayer">%1$s · %2$s</string>
+
+    <!-- v0.4 Prayer-Relative Smart Alarms -->
+    <string name="prayer_preset_tahajjud">قيام الليل</string>
+    <string name="prayer_preset_suhoor">سحور / قبل الفجر</string>
+    <string name="prayer_preset_fajr">صلاة الفجر</string>
+    <string name="prayer_preset_duha">الضحى</string>
+    <string name="prayer_before_fmt">قبل %2$s بـ %1$s د</string>
+    <string name="prayer_after_fmt">بعد %2$s بـ %1$s د</string>
+    <string name="prayer_at_fmt">عند %1$s</string>
+    <string name="prayer_dir_before">قبل</string>
+    <string name="prayer_dir_at">عند الوقت</string>
+    <string name="prayer_dir_after">بعد</string>
+    <string name="prayer_offset_label">الفارق (خطوات ٥ د)</string>
+    <string name="prayer_presets_label">اختصارات إسلامية سريعة</string>
+    <string name="prayer_preview_today">اليوم</string>
+    <string name="prayer_preview_tomorrow">غداً</string>
 </resources>

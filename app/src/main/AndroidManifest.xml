@@ -97,6 +97,14 @@
             </intent-filter>
         </receiver>
 
+        <receiver
+            android:name=".PrayerStateReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.sahl.adhan.action.PRAYER_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <service
             android:name=".AlarmRingingService"
             android:exported="false"

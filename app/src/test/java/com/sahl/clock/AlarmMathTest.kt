@@ -123,12 +123,14 @@ class AlarmMathTest {
         )
         val maghribPlus15 = AlarmItem(id = 20, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.MAGHRIB, 15))
         val dhuhrMinus20 = AlarmItem(id = 21, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.DHUHR, -20))
-        val ishaClamped = AlarmItem(id = 22, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.ISHA, 95))
+        val ishaClamped = AlarmItem(id = 22, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.ISHA, 210))
+        val fajrNegClamped = AlarmItem(id = 23, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.FAJR, -210))
 
         assertEquals(ms("2026-06-01", "18:35"), AlarmMath.nextTriggerMillis(maghribPlus15, ms("2026-06-01", "12:00"), zone, prayerTodayMap = todayMap))
         assertEquals(ms("2026-06-01", "11:55"), AlarmMath.nextTriggerMillis(dhuhrMinus20, ms("2026-06-01", "09:00"), zone, prayerTodayMap = todayMap))
-        assertEquals("ISHA:60", ishaClamped.prayerAnchor)
-        assertEquals(ms("2026-06-01", "20:50"), AlarmMath.nextTriggerMillis(ishaClamped, ms("2026-06-01", "12:00"), zone, prayerTodayMap = todayMap))
+        assertEquals("ISHA:180", ishaClamped.prayerAnchor)
+        assertEquals("FAJR:-180", fajrNegClamped.prayerAnchor)
+        assertEquals(ms("2026-06-01", "22:50"), AlarmMath.nextTriggerMillis(ishaClamped, ms("2026-06-01", "12:00"), zone, prayerTodayMap = todayMap))
     }
 
     @Test
@@ -167,6 +169,7 @@ class AlarmMathTest {
             minute = 15,
             repeatDays = AlarmItem.ALL_DAYS,
             label = "Fajr",
+            prayerAnchor = PrayerAnchor.format(PrayerAnchor.FAJR, -120),
             challengeType = AlarmItem.CHALLENGE_MEMORY,
             challengeLevel = AlarmItem.LEVEL_MEDIUM,
             maxSnoozes = 2,
@@ -175,11 +178,86 @@ class AlarmMathTest {
             challengeCount = 3,
         )
         val restored = AlarmItem.fromJson(orig.toJson())
+        assertEquals(orig.prayerAnchor, restored.prayerAnchor)
+        assertEquals(-120, restored.prayerOffsetMinutes())
         assertEquals(orig.challengeType, restored.challengeType)
         assertEquals(orig.hasChallenge(), true)
         assertEquals(orig.maxSnoozes, restored.maxSnoozes)
         assertEquals(orig.snoozeCount, restored.snoozeCount)
         assertEquals(orig.skipUntilMs, restored.skipUntilMs)
         assertEquals(orig.challengeCount, restored.challengeCount)
+    }
+
+    @Test
+    fun islamicPresetsAndBeforeAfterFajrRollover() {
+        val todayMap = mapOf(
+            PrayerAnchor.FAJR to ms("2026-06-01", "04:46"),
+            PrayerAnchor.SUNRISE to ms("2026-06-01", "06:10"),
+        )
+        val tomorrowMap = mapOf(
+            PrayerAnchor.FAJR to ms("2026-06-02", "04:45"),
+            PrayerAnchor.SUNRISE to ms("2026-06-02", "06:09"),
+        )
+        val tahajjud = AlarmItem(id = 40, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.FAJR, -45))
+        val preFajr = AlarmItem(id = 41, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.FAJR, -25))
+        val afterFajr = AlarmItem(id = 42, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.FAJR, 10))
+        val duha = AlarmItem(id = 43, hour = 0, minute = 0, prayerAnchor = PrayerAnchor.format(PrayerAnchor.SUNRISE, 20))
+
+        val earlyMorning = ms("2026-06-01", "03:00")
+        assertEquals(ms("2026-06-01", "04:01"), AlarmMath.nextTriggerMillis(tahajjud, earlyMorning, zone, prayerTodayMap = todayMap, prayerTomorrowMap = tomorrowMap))
+        assertEquals(ms("2026-06-01", "04:21"), AlarmMath.nextTriggerMillis(preFajr, earlyMorning, zone, prayerTodayMap = todayMap, prayerTomorrowMap = tomorrowMap))
+        assertEquals(ms("2026-06-01", "04:56"), AlarmMath.nextTriggerMillis(afterFajr, earlyMorning, zone, prayerTodayMap = todayMap, prayerTomorrowMap = tomorrowMap))
+        assertEquals(ms("2026-06-01", "06:30"), AlarmMath.nextTriggerMillis(duha, earlyMorning, zone, prayerTodayMap = todayMap, prayerTomorrowMap = tomorrowMap))
+
+        // After today's pre-Fajr (04:21) passed -> rolls to tomorrow's Fajr - 25m (04:20)
+        assertEquals(
+            ms("2026-06-02", "04:20"),
+            AlarmMath.nextTriggerMillis(preFajr, ms("2026-06-01", "04:22"), zone, prayerTodayMap = todayMap, prayerTomorrowMap = tomorrowMap),
+        )
+    }
+
+    @Test
+    fun prayerAlarmWeekdayFilteringSkipsWeekend() {
+        // 2026-06-04 is Thursday, 2026-06-07 is Sunday
+        val fajrThu = ms("2026-06-04", "04:40")
+        val fajrFri = ms("2026-06-05", "04:40")
+        val alarm = AlarmItem(
+            id = 50, hour = 0, minute = 0,
+            prayerAnchor = PrayerAnchor.format(PrayerAnchor.FAJR, -25),
+            repeatDays = AlarmItem.WEEKDAYS_SUN_THU,
+        )
+        // Thursday after Fajr -> skips Fri & Sat -> Sunday 2026-06-07 04:15
+        assertEquals(
+            ms("2026-06-07", "04:15"),
+            AlarmMath.nextTriggerMillis(alarm, ms("2026-06-04", "06:00"), zone, fajrTodayMs = fajrThu, fajrTomorrowMs = fajrFri),
+        )
+    }
+
+    @Test
+    fun prayerAlarmNegativeOffsetCrossesMidnightCleanly() {
+        // Edge case: 00:15 - 30m = 23:45 previous day
+        val todayMap = mapOf(PrayerAnchor.FAJR to ms("2026-06-01", "00:15"))
+        val tomorrowMap = mapOf(PrayerAnchor.FAJR to ms("2026-06-02", "00:15"))
+        val alarm = AlarmItem(id = 60, hour = 0, minute = 0, prayerAnchor = "FAJR:-30", repeatDays = 0)
+
+        // At 2026-06-01 22:00 -> tomorrow's prayer (00:15 Jun 2) - 30m = 2026-06-01 23:45
+        assertEquals(
+            ms("2026-06-01", "23:45"),
+            AlarmMath.nextTriggerMillis(alarm, ms("2026-06-01", "22:00"), zone, prayerTodayMap = todayMap, prayerTomorrowMap = tomorrowMap),
+        )
+        // At 2026-06-01 23:50 -> Jun 1 23:45 already passed -> advances to 2026-06-02 23:45 (never past!)
+        assertEquals(
+            ms("2026-06-02", "23:45"),
+            AlarmMath.nextTriggerMillis(alarm, ms("2026-06-01", "23:50"), zone, prayerTodayMap = todayMap, prayerTomorrowMap = tomorrowMap),
+        )
+    }
+
+    @Test
+    fun prayerAlarmFallbackWhenUnionUnavailable() {
+        val duha = AlarmItem(id = 70, hour = 0, minute = 0, prayerAnchor = "SUNRISE:20")
+        // Default sunrise is 06:20 -> +20m = 06:40
+        val res = AlarmMath.nextTriggerMillis(duha, ms("2026-06-01", "05:00"), zone)
+        assertNotNull(res)
+        assertEquals(LocalDateTime.of(2026, 6, 1, 6, 40), Instant.ofEpochMilli(res!!).atZone(zone).toLocalDateTime())
     }
 }
